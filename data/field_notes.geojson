@@ -1,0 +1,173 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [139.0061, 35.7925]
+      },
+      "properties": {
+        "note_id": "fn_kamozawa",
+        "title": "鴨沢バス停・小袖乗越駐車場",
+        "note_type": "駐車場",
+        "logs": [
+          {
+            "trip_id": "twv2026_12",
+            "observed_date": "2026-05-09",
+            "reliability": "確認済み・良好",
+            "description": "村営駐車場（約40台）および清潔な公衆トイレあり。休日は早朝に満車になるためバス利用推奨。"
+          }
+        ],
+        "trip_id": "twv2026_12",
+        "observed_date": "2026-05-09",
+        "reliability": "確認済み・良好",
+        "description": "村営駐車場（約40台）および清潔な公衆トイレあり。休日は早朝に満車になるためバス利用推奨。"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [138.9692, 35.8331]
+      },
+      "properties": {
+        "note_id": "fn_nanatsuishi_water",
+        "title": "七ツ石小屋 水場",
+        "note_type": "水場",
+        "logs": [
+          {
+            "trip_id": "twv2026_12",
+            "observed_date": "2026-05-09",
+            "reliability": "信頼できる",
+            "description": "小屋のすぐ下に冷たく豊富な湧水あり。山頂方面へ向かう前の貴重な補給ポイント。"
+          }
+        ],
+        "trip_id": "twv2026_12",
+        "observed_date": "2026-05-09",
+        "reliability": "信頼できる",
+        "description": "小屋のすぐ下に冷たく豊富な湧水あり。山頂方面へ向かう前の貴重な補給ポイント。"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [138.9585, 35.8405]
+      },
+      "properties": {
+        "note_id": "fn_okutama_hut",
+        "title": "奥多摩小屋跡 付近",
+        "note_type": "サイト地",
+        "logs": [
+          {
+            "trip_id": "twv2026_12",
+            "observed_date": "2026-05-09",
+            "reliability": "信頼できる",
+            "description": "展望が良く平らなスペースが多い。現在は営業終了しているため水・トイレは七ツ石小屋か雲取山荘を利用。"
+          }
+        ],
+        "trip_id": "twv2026_12",
+        "observed_date": "2026-05-09",
+        "reliability": "信頼できる",
+        "description": "展望が良く平らなスペースが多い。現在は営業終了しているため水・トイレは七ツ石小屋か雲取山荘を利用。"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [138.9438, 35.8555]
+      },
+      "properties": {
+        "note_id": "fn_kumotori_peak",
+        "title": "雲取山 山頂（避難小屋あり）",
+        "note_type": "山小屋・避難小屋",
+        "logs": [
+          {
+            "trip_id": "twv2026_12",
+            "observed_date": "2026-05-10",
+            "reliability": "確認済み・良好",
+            "description": "一等三角点あり。富士山の眺望抜群。山頂直下に無人の避難小屋（トイレなし）がある。"
+          }
+        ],
+        "trip_id": "twv2026_12",
+        "observed_date": "2026-05-10",
+        "reliability": "確認済み・良好",
+        "description": "一等三角点あり。富士山の眺望抜群。山頂直下に無人の避難小屋（トイレなし）がある。"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [138.9830, 35.8152]
+      },
+      "properties": {
+        "note_id": "fn_kamozawa_signal",
+        "title": "鴨沢〜堂所 電波状況",
+        "note_type": "電波状況",
+        "logs": [
+          {
+            "trip_id": "twv2026_12",
+            "observed_date": "2026-05-09",
+            "reliability": "参考情報",
+            "description": "樹林帯の中間部はキャリアによって圏外になりやすいが、稜線に出れば概ね通話・通信可能。"
+          }
+        ],
+        "trip_id": "twv2026_12",
+        "observed_date": "2026-05-09",
+        "reliability": "参考情報",
+        "description": "樹林帯の中間部はキャリアによって圏外になりやすいが、稜線に出れば概ね通話・通信可能。"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [138.3558, 35.9794]
+      },
+      "properties": {
+        "note_id": "fn_gyoja_hut",
+        "title": "行者小屋（冬期営業・水場情報）",
+        "note_type": "山小屋・避難小屋",
+        "logs": [
+          {
+            "trip_id": "twv2025_58",
+            "observed_date": "2026-03-15",
+            "reliability": "要注意・不安定",
+            "description": "厳冬期〜3月は行者小屋の冬期水場は凍結。雪を溶かして造水するため燃料多めに携行すること。冬期トイレ利用可。"
+          }
+        ],
+        "trip_id": "twv2025_58",
+        "observed_date": "2026-03-15",
+        "reliability": "要注意・不安定",
+        "description": "厳冬期〜3月は行者小屋の冬期水場は凍結。雪を溶かして造水するため燃料多めに携行すること。冬期トイレ利用可。"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [137.6844, 36.3653]
+      },
+      "properties": {
+        "note_id": "fn_daiten_jct",
+        "title": "大天荘直下 縦走路分岐",
+        "note_type": "分岐・道標",
+        "logs": [
+          {
+            "trip_id": "twv2024_28",
+            "observed_date": "2024-08-11",
+            "reliability": "確認済み・良好",
+            "description": "常念岳方面と槍ヶ岳（西岳・東鎌尾根）方面の明確な木製道標あり。ガス時は槍方面へのトラバース入口の見落とし注意。"
+          }
+        ],
+        "trip_id": "twv2024_28",
+        "observed_date": "2024-08-11",
+        "reliability": "確認済み・良好",
+        "description": "常念岳方面と槍ヶ岳（西岳・東鎌尾根）方面の明確な木製道標あり。ガス時は槍方面へのトラバース入口の見落とし注意。"
+      }
+    }
+  ]
+}
