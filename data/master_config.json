@@ -188,8 +188,8 @@
     "スキー",
     "年越し",
     "プレツアー",
-    "三月合宿"
-    "個人山行",
+    "三月合宿",
+    "個人山行"
   ],
   "campTypeCategories": {
     "新歓ハイク": [
@@ -231,7 +231,6 @@
       "冬"
     ],
     "個人山行": [],
-    "偵察": [],
     "藪トレ": [
       "藪"
     ],
@@ -316,7 +315,7 @@
       "name": "駐車場",
       "emoji": "🅿️",
       "bg": "#2563eb",
-      "hideInPublic": false
+      "hideInPublic": true
     },
     {
       "name": "登山口",
@@ -340,128 +339,7 @@
       "name": "その他・メモ",
       "emoji": "📌",
       "bg": "#475569",
-      "hideInPublic": false
+      "hideInPublic": true
     }
   ]
-},
-  "categories": [
-    { "name": "藪", "hex": "#059669" },
-    { "name": "沢", "hex": "#0284c7" },
-    { "name": "道", "hex": "#d97706" },
-    { "name": "冬", "hex": "#4f46e5" },
-    { "name": "岩", "hex": "#e11d48" }
-  ],
-  "campTypes": [
-    "新歓ハイク",
-    "新人合宿",
-    "新人錬成",
-    "初藪",
-    "デポ",
-    "夏合宿",
-    "夏藪",
-    "秋企画",
-    "秋藪",
-    "冬道",
-    "三月合宿",
-    "個人山行",
-    "偵察"
-  ],
-  "campTypeCategories": {
-    "新歓ハイク": ["道"],
-    "新人合宿": ["道"],
-    "新人錬成": ["藪", "道"],
-    "初藪": ["藪"],
-    "デポ": ["藪", "道", "冬"],
-    "夏合宿": ["道", "沢", "藪"],
-    "夏藪": ["藪"],
-    "秋企画": ["道", "沢"],
-    "秋藪": ["藪"],
-    "冬道": ["冬", "道"],
-    "三月合宿": ["冬"],
-    "個人山行": [],
-    "偵察": []
-  },
-  "pinTypes": [
-    { "name": "水場", "emoji": "💧", "bg": "#0284c7", "hideInPublic": false },
-    { "name": "サイト地", "emoji": "⛺", "bg": "#059669", "hideInPublic": true },
-    { "name": "危険箇所・難所", "emoji": "⚠️", "bg": "#dc2626", "hideInPublic": false },
-    { "name": "林道・アプローチ", "emoji": "🛣️", "bg": "#d97706", "hideInPublic": true },
-    { "name": "電波状況", "emoji": "📶", "bg": "#64748b", "hideInPublic": false },
-    { "name": "分岐・道標", "emoji": "🪧", "bg": "#0d9488", "hideInPublic": false },
-    { "name": "駐車場", "emoji": "🅿️", "bg": "#2563eb", "hideInPublic": false },
-    { "name": "登山口", "emoji": "🥾", "bg": "#864a2b", "hideInPublic": false },
-    { "name": "トイレ", "emoji": "🚻", "bg": "#7c3aed", "hideInPublic": false },
-    { "name": "山小屋・避難小屋", "emoji": "🏠", "bg": "#ea580c", "hideInPublic": false },
-    { "name": "その他・メモ", "emoji": "📌", "bg": "#475569", "hideInPublic": false }
-  ]
-
-  "areas": [
-     "北海道・大雪山",
-    "東北・飯豊朝日",
-    "尾瀬",
-    "日光・那須",
-    "谷川",
-    "上信越・妙高・志賀",
-    "奥秩父",
-    "丹沢",
-    "富士・箱根・伊豆",
-    "八ヶ岳",
-    "北アルプス",
-    "中央アルプス",
-    "南アルプス",
-    "白山・両白山地",
-    "近畿・大峰・六甲",
-    "中国・四国",
-    "九州・屋久島",
-    "その他山域"
-  ],
-  "categories": [
-    { "name": "藪", "hex": "#059669" },
-    { "name": "沢", "hex": "#0284c7" },
-    { "name": "道", "hex": "#d97706" },
-    { "name": "冬", "hex": "#4f46e5" },
-    { "name": "岩", "hex": "#e11d48" }
-  ],
-  "campTypes": [
-    "新歓ハイク",
-    "新人合宿",
-    "新人錬成",
-    "初藪",
-    "デポ",
-    "夏合宿",
-    "夏藪",
-    "秋企画",
-    "秋藪",
-    "冬道",
-    "三月合宿",
-    "個人山行",
-    "偵察"
-  ],
-  "campTypeCategories": {
-    "新歓ハイク": ["道"],
-    "新人合宿": ["道"],
-    "新人錬成": ["藪", "道"],
-    "初藪": ["藪"],
-    "デポ": ["藪", "道", "冬"],
-    "夏合宿": ["道", "沢", "藪"],
-    "夏藪": ["藪"],
-    "秋企画": ["道", "沢"],
-    "秋藪": ["藪"],
-    "冬道": ["冬", "道"],
-    "三月合宿": ["冬"],
-    "個人山行": [],
-    "偵察": []
-  },
-  "pinTypes": [
-    { "name": "水場", "emoji": "💧", "bg": "#0284c7", "hideInPublic": false },
-    { "name": "サイト地", "emoji": "⛺", "bg": "#059669", "hideInPublic": true },
-    { "name": "危険箇所・難所", "emoji": "⚠️", "bg": "#dc2626", "hideInPublic": false },
-    { "name": "林道・アプローチ", "emoji": "🛣️", "bg": "#d97706", "hideInPublic": true },
-    { "name": "電波状況", "emoji": "📶", "bg": "#64748b", "hideInPublic": false },
-    { "name": "分岐・道標", "emoji": "🪧", "bg": "#0d9488", "hideInPublic": false },
-    { "name": "駐車場", "emoji": "🅿️", "bg": "#2563eb", "hideInPublic": false },
-    { "name": "登山口", "emoji": "🥾", "bg": "#864a2b", "hideInPublic": false },
-    { "name": "トイレ", "emoji": "🚻", "bg": "#7c3aed", "hideInPublic": false },
-    { "name": "山小屋・避難小屋", "emoji": "🏠", "bg": "#ea580c", "hideInPublic": false },
-    { "name": "その他・メモ", "emoji": "📌", "bg": "#475569", "hideInPublic": false }
-  ]
+}
