@@ -948,7 +948,7 @@
     const MASTER_STORAGE_KEY = 'twv_master_config_v2';
 
     const DEFAULT_MASTER_CONFIG = {
-      areas: ['その他山域'],
+      areas: ['その他の地域'],
       areaBounds: [],
       categories: [
         { name: '道', hex: '#d97706' }
@@ -1715,7 +1715,7 @@
           category: p.category || '道',
           camp_type: p.camp_type || '個人山行',
           title: p.title || '無題の山行',
-          area: p.area || 'その他山域',
+          area: p.area || 'その他の地域',
           start_date: p.start_date || '',
           end_date: p.end_date || p.start_date || '',
           distance_km: p.distance_km !== undefined && p.distance_km !== null ? Number(p.distance_km) : null,
@@ -2444,48 +2444,6 @@
       const dLng = toRad(lng2 - lng1);
       const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function detectAreaFromCoords(lat, lng) {
-      const boundsList = Array.isArray(masterConfig.areaBounds) ? masterConfig.areaBounds : [];
-      for (const b of boundsList) {
-        if (
-          lat >= b.minLat && lat <= b.maxLat &&
-          lng >= b.minLng && lng <= b.maxLng
-        ) {
-          return b.area;
-        }
-      }
-      return 'その他山域';
-    }
-
-    function detectAreaForTrack(rawPoints, matchedWaypoints) {
-      // 1. 通過ピーク（peaks.geojson）の area 最頻値を最優先（その他山域は除外）
-      const counts = {};
-      (matchedWaypoints || []).forEach(wp => {
-        if (wp.area && wp.area !== 'その他山域') {
-          counts[wp.area] = (counts[wp.area] || 0) + 1;
-        }
-      });
-      const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-      if (ranked.length > 0) return ranked[0][0];
-
-      // 2. 軌跡中間点から最寄りのピーク（20km圏内・その他山域以外）の area を採用
-      const midPt = rawPoints[Math.floor(rawPoints.length / 2)];
-      let nearestArea = null;
-      let nearestDist = 20000;
-      (peaksDatabase || []).forEach(wp => {
-        if (!wp.area || wp.area === 'その他山域') return;
-        const d = calcDistanceMeters(midPt.lat, midPt.lng, wp.lat, wp.lng);
-        if (d < nearestDist) {
-          nearestDist = d;
-          nearestArea = wp.area;
-        }
-      });
-      if (nearestArea) return nearestArea;
-
-      // 3. master_config.json の areaBounds（矩形範囲）で判定し、該当なしのみその他山域
-      return detectAreaFromCoords(midPt.lat, midPt.lng);
     }
 
     function computeFiscalYear(dateStr) {
