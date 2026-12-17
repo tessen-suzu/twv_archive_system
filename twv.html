@@ -2445,7 +2445,51 @@
       const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
+function detectAreaFromCoords(lat, lng) {
+      // 日本周辺の外側は「海外」として判定
+      if (lat < 24.0 || lat > 46.0 || lng < 122.0 || lng > 146.0) {
+        return '海外';
+      }
+      const boundsList = Array.isArray(masterConfig.areaBounds) ? masterConfig.areaBounds : [];
+      for (const b of boundsList) {
+        if (
+          lat >= b.minLat && lat <= b.maxLat &&
+          lng >= b.minLng && lng <= b.maxLng
+        ) {
+          return b.area;
+        }
+      }
+      return 'その他の地域';
+    }
 
+    function detectAreaForTrack(rawPoints, matchedWaypoints) {
+      // 1. 通過ピーク（peaks.geojson）の area 最頻値を最優先（その他の地域は除外）
+      const counts = {};
+      (matchedWaypoints || []).forEach(wp => {
+        if (wp.area && wp.area !== 'その他の地域') {
+          counts[wp.area] = (counts[wp.area] || 0) + 1;
+        }
+      });
+      const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (ranked.length > 0) return ranked[0][0];
+
+      // 2. 軌跡中間点から最寄りのピーク（20km圏内・その他の地域以外）の area を採用
+      const midPt = rawPoints[Math.floor(rawPoints.length / 2)];
+      let nearestArea = null;
+      let nearestDist = 20000;
+      (peaksDatabase || []).forEach(wp => {
+        if (!wp.area || wp.area === 'その他の地域') return;
+        const d = calcDistanceMeters(midPt.lat, midPt.lng, wp.lat, wp.lng);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestArea = wp.area;
+        }
+      });
+      if (nearestArea) return nearestArea;
+
+      // 3. master_config.json の areaBounds（矩形範囲）で判定し、国外は海外・該当なしはその他の地域
+      return detectAreaFromCoords(midPt.lat, midPt.lng);
+    }
     function computeFiscalYear(dateStr) {
       if (!dateStr) return new Date().getFullYear();
       const [y, m] = dateStr.split('-').map(Number);
