@@ -4,7 +4,3348 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TWV 山行記録アーカイブ＆地図一望システム</title>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TWV 山行記録アーカイブ＆地図一望システム</title>
 
+  <!-- Google Fonts: Noto Sans JP & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            twv: {
+              50: '#f1f7f4',
+              100: '#dcece4',
+              200: '#bad9ca',
+              300: '#8ebea8',
+              400: '#5f9e83',
+              500: '#3f8167',
+              600: '#2f6651',
+              700: '#265242',
+              800: '#204236',
+              900: '#1a362d',
+              950: '#0f221c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    .leaflet-container {
+      font-family: 'Noto Sans JP', sans-serif;
+      z-index: 10;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .custom-pin-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .custom-pin-wrapper:hover {
+      transform: scale(1.2) translateY(-2px);
+      z-index: 1000 !important;
+    }
+    .picking-location .leaflet-container {
+      cursor: crosshair !important;
+    }
+    .gpx-dropzone.dragover {
+      border-color: #059669;
+      background-color: #ecfdf5;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex flex-col h-screen antialiased">
+
+  <!-- メインヘッダー -->
+  <header class="bg-twv-900 text-white shadow-md z-30 shrink-0 h-14 px-3 sm:px-4 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="bg-twv-700 p-1.5 rounded-lg border border-twv-600 shrink-0">
+        <i data-lucide="compass" class="w-5 h-5 text-emerald-300"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-bold text-sm sm:text-base tracking-wide leading-tight flex items-center gap-2 truncate">
+          <span class="truncate">TWV 山行記録アーカイブ</span>
+          <span id="data-source-badge" class="hidden xl:inline-flex items-center gap-1 text-[10px] font-mono bg-twv-800 text-emerald-200 px-2 py-0.5 rounded-full border border-twv-600 shrink-0">
+            読込中...
+          </span>
+        </h1>
+      </div>
+    </div>
+
+    <!-- 右側コントロール：公開プレビュー & 2段階モードスイッチ（地図・アーカイブ / 管理者画面） -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- 公開範囲プレビュー切替 -->
+      <button id="btn-public-preview" onclick="togglePublicPreview()" class="hidden md:flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-twv-800 hover:bg-twv-700 text-twv-100 border border-twv-700 transition shrink-0" title="一般公開・新歓用表示のプレビュー切替">
+        <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-300"></i>
+        <span id="public-preview-label">部内表示</span>
+      </button>
+
+      <!-- 2段階モードスイッチ：地図・アーカイブ / 管理者画面 -->
+      <div class="flex items-center bg-twv-950/90 p-0.5 rounded-xl border border-twv-600 shadow-inner shrink-0" role="group" aria-label="アプリモード切替">
+        <button id="mode-btn-main" onclick="setAppMode('main')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="map" class="w-3.5 h-3.5"></i>
+          <span>地図・アーカイブ</span>
+        </button>
+        <button id="mode-btn-admin" onclick="setAppMode('admin')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1.5 transition shrink-0">
+          <i id="mode-btn-admin-icon" data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>管理者画面</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 統合アクションツールバー（外部公開プレビュー時・管理者画面時は非表示） -->
+  <div id="action-toolbar" class="bg-white border-b border-slate-200 px-3 sm:px-4 py-1.5 z-25 shrink-0 shadow-2xs">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="hidden lg:flex items-center gap-2 text-xs text-slate-600">
+        <span class="inline-flex items-center gap-1 bg-twv-50 text-twv-800 border border-twv-200 px-2 py-0.5 rounded font-bold text-[11px]">
+          <i data-lucide="sparkles" class="w-3 h-3 text-emerald-600"></i>
+          統合アーカイブ
+        </span>
+        <span class="text-slate-500">地図の閲覧・検索・新規山行登録・地点ピン追加・編集をこの画面でそのまま行えます</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button onclick="openAddExpeditionModal()" class="bg-twv-700 hover:bg-twv-800 active:bg-twv-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition">
+          <i data-lucide="route" class="w-3.5 h-3.5 text-emerald-300"></i>
+          <span>新規山行登録 (GPX)</span>
+        </button>
+
+        <button id="btn-plot-note" onclick="startPinPlotting()" class="bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition">
+          <i data-lucide="map-pin-plus" class="w-3.5 h-3.5"></i>
+          <span>地点ピンを地図に打つ</span>
+        </button>
+
+        <button onclick="openImportModal()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition" title="既存のGeoJSONファイルを読み込む">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-600"></i>
+          <span class="hidden sm:inline">GeoJSON読込</span>
+        </button>
+
+        <button onclick="openExportModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition" title="GitHub更新用のGeoJSONを書き出す">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>GeoJSON出力</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 画面①：地図＆アーカイブ統合画面 -->
+  <!-- ======================================================================= -->
+  <div id="map-workspace" class="flex-1 flex relative overflow-hidden">
+
+    <!-- 左サイドバー（横断検索・フィルタ＆一覧） -->
+    <aside id="sidebar" class="fixed inset-y-14 left-0 w-full sm:w-[410px] bg-white border-r border-slate-200 z-20 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-300 ease-in-out shadow-xl lg:shadow-none">
+
+      <!-- フィルタ操作パネル -->
+      <div class="p-3.5 bg-slate-50 border-b border-slate-200 space-y-2.5 shrink-0 max-h-[58vh] overflow-y-auto">
+        <!-- スマホ用ヘッダー＆公開プレビュー切替 -->
+        <div class="flex items-center justify-between lg:hidden pb-1.5 border-b border-slate-200">
+          <button onclick="togglePublicPreview()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 flex items-center gap-1">
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            <span id="mobile-public-label">表示切替: 部内表示</span>
+          </button>
+          <button onclick="toggleSidebar(false)" class="p-1 text-slate-500 hover:bg-slate-200 rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- キーワード検索（通過ピーク サジェスト・ID/座標同定対応） -->
+        <div id="keyword-search-wrapper" class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="filter-keyword" placeholder="計画書ID、山名（通過ピーク）、地点ピン..."
+            autocomplete="off"
+            class="w-full pl-9 pr-8 py-1.5 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-twv-600 transition"
+            oninput="handleKeywordInput()" onfocus="handleKeywordInput()">
+          <button id="clear-keyword" onclick="clearKeyword()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+          <!-- 同名山・通過ピーク識別用 サジェストドロップダウン -->
+          <div id="peak-suggest-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-lg z-30 max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+        </div>
+        <!-- 選択中のピーク（座標・IDで厳密に絞り込み中） -->
+        <div id="selected-peak-badge" class="hidden flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg px-2.5 py-1 text-[11px] font-bold">
+          <span id="selected-peak-label" class="truncate"></span>
+          <button type="button" onclick="clearSelectedPeak()" class="text-amber-700 hover:text-amber-950 shrink-0" title="ピーク指定を解除">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- 年度横断フィルタ（複数選択可） -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-bold text-slate-600">年度（複数選択可）</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="selectAllYears()" class="text-[10px] text-twv-700 hover:underline font-medium">全年度選択</button>
+              <button type="button" onclick="clearAllYears()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium">全解除</button>
+            </div>
+          </div>
+          <div id="year-filter-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 山行形態横断フィルタ（複数選択可） -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-bold text-slate-600">山行形態（複数選択可）</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="selectAllCategories()" class="text-[10px] text-twv-700 hover:underline font-medium">全形態選択</button>
+              <button type="button" onclick="clearAllCategories()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium">全解除</button>
+            </div>
+          </div>
+          <div id="category-filter-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 合宿・企画種別横断フィルタ（複数選択可・山行形態に応じた優先表示） -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-bold text-slate-600">合宿・企画種別（複数選択可）</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="toggle-other-camptypes-btn" onclick="toggleOtherCampTypes()" class="hidden text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium"></button>
+              <button type="button" onclick="selectAllCampTypes()" class="text-[10px] text-twv-700 hover:underline font-medium">全種別選択</button>
+              <button type="button" onclick="clearAllCampTypes()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium">全解除</button>
+            </div>
+          </div>
+          <div id="camptype-filter-chips" class="flex flex-wrap gap-1.5"></div>
+          <div id="camptype-other-chips" class="hidden flex flex-wrap gap-1.5 mt-1.5 pt-1.5 border-t border-dashed border-slate-200"></div>
+        </div>
+
+        <!-- 入山地域 & 地点ピン種別フィルタ & レイヤー表示切替 -->
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">入山地域</label>
+            <select id="filter-area" onchange="applyFilters()" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-twv-600">
+              <option value="all">すべての地域</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">地点ピン種別</label>
+            <select id="filter-pin-type" onchange="applyFilters()" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-twv-600">
+              <option value="all">すべての地点ピン</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1 cursor-pointer hover:bg-slate-50 select-none">
+            <input type="checkbox" id="toggle-fieldnotes-layer" checked onchange="applyFilters()" class="accent-twv-700 rounded">
+            <span class="text-[11px] font-semibold text-slate-700">地点ピン表示</span>
+          </label>
+          <label class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1 cursor-pointer hover:bg-slate-50 select-none">
+            <input type="checkbox" id="toggle-gsi-peaks" checked onchange="updateZoomPeaks()" class="accent-twv-700 rounded">
+            <span class="text-[11px] font-semibold text-slate-700">山頂・標高点ピン</span>
+          </label>
+        </div>
+
+        <!-- 該当件数 & リセット -->
+        <div class="flex items-center justify-between pt-1 border-t border-slate-200/80 text-xs text-slate-600">
+          <span>該当山行: <strong id="result-count" class="text-twv-800 text-sm">0</strong> 件 <span class="text-[11px] text-slate-400">(地点ピン <span id="notes-count">0</span>件)</span></span>
+          <button onclick="resetFilters()" class="text-twv-700 hover:text-twv-900 underline font-medium text-[11px]">条件リセット</button>
+        </div>
+      </div>
+
+      <!-- 山行カード一覧 -->
+      <div id="record-list" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/60"></div>
+    </aside>
+
+    <!-- メイン地図エリア -->
+    <main class="flex-1 relative h-full w-full">
+      <div id="map" class="h-full w-full"></div>
+
+      <!-- スマホ用：リストを開くボタン -->
+      <button onclick="toggleSidebar(true)" class="lg:hidden absolute bottom-6 left-4 z-20 bg-twv-800 text-white px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 text-xs font-semibold border border-twv-700 active:scale-95 transition">
+        <i data-lucide="list" class="w-4 h-4"></i>
+        <span>山行一覧 (<span id="mobile-count">0</span>)</span>
+      </button>
+
+      <!-- 右下：全体表示ボタン＆動的凡例 -->
+      <div class="absolute bottom-6 right-3 z-20 flex flex-col items-end gap-2 pointer-events-none">
+        <button onclick="fitAllFeatures()" class="pointer-events-auto bg-white/95 backdrop-blur-xs hover:bg-white text-slate-700 px-3 py-1.5 rounded-lg shadow-md border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-twv-700"></i>
+          <span>全体を表示</span>
+        </button>
+
+        <div id="map-legend-box" class="pointer-events-auto bg-white/95 backdrop-blur-xs p-2.5 rounded-lg shadow-md border border-slate-200 text-[11px] space-y-1.5 hidden sm:block max-w-[245px] max-h-[42vh] overflow-y-auto">
+          <!-- マスター設定に基づきJSで動的描画 -->
+        </div>
+      </div>
+
+      <!-- 地図クリック座標取得バナー -->
+      <div id="picking-banner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-amber-600 text-white px-4 py-2.5 rounded-full shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold border border-amber-400">
+        <i data-lucide="crosshair" class="w-4 h-4 animate-spin"></i>
+        <span id="picking-banner-text">地図上の任意の地点をクリックしてください</span>
+        <button onclick="cancelLocationPicking()" class="bg-amber-900 hover:bg-amber-950 px-2.5 py-0.5 rounded-full text-xs">キャンセル</button>
+      </div>
+    </main>
+
+    <!-- 右詳細ドロワー（山行詳細・原本リンク・地点ピン） -->
+    <div id="detail-backdrop" onclick="closeDetailDrawer()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-30 transition-opacity"></div>
+    <section id="detail-drawer" class="fixed inset-y-0 right-0 w-full sm:w-[490px] bg-white shadow-2xl z-40 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col border-l border-slate-200">
+      <!-- ヘッダー -->
+      <div class="px-5 py-4 bg-twv-900 text-white flex items-start justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap mb-1.5" id="detail-badges"></div>
+          <h2 id="detail-title" class="text-base sm:text-lg font-bold leading-snug">山行タイトル</h2>
+          <p id="detail-meta-sub" class="text-xs text-twv-200 mt-1 flex items-center gap-2 flex-wrap"></p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="detail-edit-btn" onclick="openEditExpeditionModal()" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs transition">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            <span>編集</span>
+          </button>
+          <button onclick="closeDetailDrawer()" class="p-1.5 bg-twv-800 hover:bg-twv-700 rounded-lg text-twv-100 transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- スクロール本文 -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+
+        <!-- Googleドキュメント原本リンクボタン -->
+        <div id="detail-doc-links" class="grid grid-cols-2 gap-2.5">
+          <a id="detail-plan-link" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-2xs transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-600"></i>
+            <span>登山計画書を開く</span>
+            <i data-lucide="external-link" class="w-3 h-3 text-slate-400"></i>
+          </a>
+          <a id="detail-fb-link" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 text-twv-900 text-xs font-bold shadow-2xs transition">
+            <i data-lucide="file-check-2" class="w-4 h-4 text-emerald-700"></i>
+            <span>山行報告書(FB)を開く</span>
+            <i data-lucide="external-link" class="w-3 h-3 text-emerald-700"></i>
+          </a>
+        </div>
+
+        <!-- GPX統計スタッツ＆入山地域 -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3 text-xs">
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
+              <span class="text-[10px] text-slate-400 block">入山地域</span>
+              <span id="detail-area" class="font-bold text-slate-800 text-xs">-</span>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
+              <span class="text-[10px] text-slate-400 block">総距離</span>
+              <span id="detail-dist" class="font-bold font-mono text-slate-800">-</span>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
+              <span class="text-[10px] text-slate-400 block">累積登り</span>
+              <span id="detail-ascent" class="font-bold font-mono text-emerald-700">-</span>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
+              <span class="text-[10px] text-slate-400 block">累積下り</span>
+              <span id="detail-descent" class="font-bold font-mono text-sky-700">-</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 紐づく地点ピン -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="map-pin" class="w-4 h-4 text-amber-600"></i>
+              紐づく地点ピン (<span id="detail-notes-count">0</span>)
+            </h3>
+            <button id="detail-add-pin-btn" onclick="startPinPlottingForTrip()" class="text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3 h-3"></i>
+              この山行に地点ピン追加
+            </button>
+          </div>
+          <div id="detail-fieldnotes" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- フッター -->
+      <div class="p-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <button onclick="zoomToCurrentDetail()" class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+          <i data-lucide="locate-fixed" class="w-4 h-4 text-twv-700"></i>
+          ルート全体へズーム
+        </button>
+        <button id="detail-footer-edit-btn" onclick="openEditExpeditionModal()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="pencil" class="w-4 h-4"></i>
+          山行データを編集
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 画面②：管理者画面（マスター項目管理＆master_config.json入出力） -->
+  <!-- ======================================================================= -->
+  <div id="admin-workspace" class="hidden flex-1 overflow-y-auto bg-slate-100 p-4 sm:p-6">
+    <div class="max-w-6xl mx-auto space-y-6 pb-12">
+
+      <!-- 管理者画面ヘッダーカード -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              管理者画面
+            </span>
+            <span class="text-xs text-slate-500 font-mono">master_config.json 管理</span>
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-800">マスター項目の追加・削除・並べ替え設定</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">
+            ここで変更した「入山地域」「山行形態」「合宿・企画種別」「地点ピン種別」は、即座にフィルタ検索・新規登録フォーム・凡例へ反映されます。
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <label class="cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition">
+            <i data-lucide="upload" class="w-4 h-4 text-indigo-600"></i>
+            <span>master_config.json 読込</span>
+            <input type="file" accept=".json" onchange="handleImportMasterConfig(event)" class="hidden">
+          </label>
+          <button onclick="downloadMasterConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>master_config.json 出力</span>
+          </button>
+          <button onclick="resetMasterConfigToDefault()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-2 rounded-xl text-xs font-semibold transition" title="GitHub上の最新 master_config.json を再読込">
+            サーバー設定を再読込
+          </button>
+          <button onclick="lockAdminSession()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 transition" title="管理者認証を解除して地図画面に戻る">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>ロック</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4つのマスター管理カードグリッド -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- 1. 入山地域マスター -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-800 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="mountain" class="w-4 h-4 text-emerald-300"></i>
+              <h3 class="font-bold text-sm">1. 入山地域マスター</h3>
+            </div>
+            <span id="admin-count-areas" class="text-xs font-mono bg-slate-700 px-2 py-0.5 rounded">0件</span>
+          </div>
+          <div class="p-4 space-y-3 flex-1 flex flex-col">
+            <form onsubmit="adminAddArea(event)" class="flex gap-2">
+              <input type="text" id="admin-new-area" required placeholder="新しい入山地域（例: 飯豊・朝日、奥多摩）" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
+              </button>
+            </form>
+            <div id="admin-list-areas" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-y-auto max-h-72 bg-slate-50/40"></div>
+          </div>
+        </section>
+
+        <!-- 2. 合宿・企画種別マスター -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-800 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="flag" class="w-4 h-4 text-amber-300"></i>
+              <h3 class="font-bold text-sm">2. 合宿・企画種別マスター</h3>
+            </div>
+            <span id="admin-count-camptypes" class="text-xs font-mono bg-slate-700 px-2 py-0.5 rounded">0件</span>
+          </div>
+          <div class="p-4 space-y-3 flex-1 flex flex-col">
+            <form onsubmit="adminAddCampType(event)" class="space-y-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <div class="flex gap-2">
+                <input type="text" id="admin-new-camptype" required placeholder="新しい種別（例: 新歓、春山、夏合宿、秋藪、冬合宿、個人山行）" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
+                </button>
+              </div>
+              <div class="flex items-center flex-wrap gap-1.5">
+                <span class="text-[10px] font-bold text-slate-500">優先表示する形態（未選択=共通）:</span>
+                <div id="admin-new-camptype-cats" class="flex flex-wrap gap-1"></div>
+              </div>
+            </form>
+            <div id="admin-list-camptypes" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-y-auto max-h-72 bg-slate-50/40"></div>
+          </div>
+        </section>
+
+        <!-- 3. 山行形態マスター（ルートカラー設定付き） -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-800 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="route" class="w-4 h-4 text-sky-300"></i>
+              <h3 class="font-bold text-sm">3. 山行形態マスター（ルート・ピン色）</h3>
+            </div>
+            <span id="admin-count-categories" class="text-xs font-mono bg-slate-700 px-2 py-0.5 rounded">0件</span>
+          </div>
+          <div class="p-4 space-y-3 flex-1 flex flex-col">
+            <form onsubmit="adminAddCategory(event)" class="flex items-center gap-2">
+              <input type="color" id="admin-new-cat-color" value="#0d9488" class="w-9 h-8 p-0 border border-slate-300 rounded-lg cursor-pointer shrink-0" title="ルート色を選択">
+              <input type="text" id="admin-new-cat-name" required placeholder="新しい山行形態（例: 縦走、藪漕ぎ、沢登り、雪山）" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
+              </button>
+            </form>
+            <div id="admin-list-categories" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-y-auto max-h-80 bg-slate-50/40"></div>
+          </div>
+        </section>
+
+        <!-- 4. 地点ピン種別マスター（カスタムアイコン・色・公開範囲設定付き） -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-800 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-4 h-4 text-rose-300"></i>
+              <h3 class="font-bold text-sm">4. 地点ピン種別マスター（アイコン・色・公開設定）</h3>
+            </div>
+            <span id="admin-count-pintypes" class="text-xs font-mono bg-slate-700 px-2 py-0.5 rounded">0件</span>
+          </div>
+          <div class="p-4 space-y-3 flex-1 flex flex-col">
+            <form onsubmit="adminAddPinType(event)" class="space-y-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <div class="flex items-center gap-2">
+                <input type="text" id="admin-new-pin-emoji" value="📍" maxlength="4" class="w-12 text-center px-1.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" title="絵文字アイコン">
+                <input type="color" id="admin-new-pin-color" value="#0284c7" class="w-9 h-8 p-0 border border-slate-300 rounded-lg cursor-pointer shrink-0" title="ピン背景色">
+                <input type="text" id="admin-new-pin-name" required placeholder="新しい地点種別（例: 温泉、バス停、渡渉点）" class="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              </div>
+              <div class="flex items-center justify-between">
+                <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                  <input type="checkbox" id="admin-new-pin-mask" class="accent-indigo-600 rounded">
+                  <span>外部公開プレビュー時は非表示（幕営地・林道等の保護用）</span>
+                </label>
+                <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
+                </button>
+              </div>
+            </form>
+            <div id="admin-list-pintypes" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-y-auto max-h-80 bg-slate-50/40"></div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- GitHub運用ガイド -->
+      <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-xs sm:text-sm text-indigo-950 flex items-start gap-3">
+        <i data-lucide="info" class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5"></i>
+        <div class="space-y-1">
+          <p class="font-bold">GitHub Pages 等での本番共有方法</p>
+          <p class="text-xs text-indigo-900 leading-relaxed">
+            上部の「<strong>master_config.json 出力</strong>」から保存したファイルを、リポジトリの <code class="bg-white px-1.5 py-0.5 rounded border border-indigo-200 font-mono">data/master_config.json</code> に配置してコミットすると、次回アクセス時に部員全員の画面へ自動で最新設定が反映されます（HTMLファイルの編集は不要です）。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル①：山行登録・編集（GPX客観情報自動解析） -->
+  <div id="expedition-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-twv-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="route" class="w-5 h-5 text-emerald-300"></i>
+          <h3 id="exp-modal-title" class="font-bold text-sm sm:text-base">新規山行記録の登録（GPX客観情報自動解析）</h3>
+        </div>
+        <button onclick="closeExpeditionModal()" class="text-twv-200 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="expedition-form" onsubmit="handleSaveExpedition(event)" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <input type="hidden" id="form-edit-trip-id" value="">
+
+        <!-- GPXドラッグ＆ドロップ自動解析エリア -->
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-xs font-bold text-twv-900 flex items-center gap-1.5">
+              <i data-lucide="cpu" class="w-4 h-4 text-emerald-600"></i>
+              GPXファイル読込（日程・年度・入山地域・通過地点・距離・標高を自動抽出）
+            </span>
+            <button type="button" onclick="loadSampleKumotoriGpx()" class="text-[11px] bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1 rounded-md font-semibold transition flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3 h-3 text-emerald-600"></i>
+              サンプルGPX試用
+            </button>
+          </div>
+
+          <div id="gpx-dropzone" onclick="document.getElementById('gpx-file-input').click()" class="gpx-dropzone border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-white rounded-lg p-3 text-center cursor-pointer transition">
+            <input type="file" id="gpx-file-input" accept=".gpx,application/gpx+xml,text/xml" class="hidden" onchange="handleGpxFileInput(event)">
+            <i data-lucide="upload-cloud" class="w-6 h-6 text-emerald-600 mx-auto mb-1"></i>
+            <p class="text-xs font-semibold text-slate-700">クリックして .gpx を選択、またはここにドラッグ＆ドロップ</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">ヤマレコ／YAMAPのGPXから客観データ（ルート・通過ピーク・日時・入山地域）を自動入力します</p>
+          </div>
+
+          <!-- 解析結果ステータス -->
+          <div id="gpx-status-box" class="hidden bg-white rounded-lg p-3 border border-emerald-200 space-y-2 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+              <span id="gpx-loaded-name" class="font-bold text-emerald-800 truncate">route.gpx</span>
+              <button type="button" onclick="clearGpxState()" class="text-[11px] text-slate-400 hover:text-red-600">解除</button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1.5 text-center bg-slate-50 p-2 rounded-lg font-mono">
+              <div><span class="text-[10px] font-sans text-slate-400 block">総距離</span><strong id="gpx-res-dist">-</strong></div>
+              <div><span class="text-[10px] font-sans text-slate-400 block">累積登り</span><strong id="gpx-res-up" class="text-emerald-700">-</strong></div>
+              <div><span class="text-[10px] font-sans text-slate-400 block">累積下り</span><strong id="gpx-res-down" class="text-sky-700">-</strong></div>
+              <div><span class="text-[10px] font-sans text-slate-400 block">行動時間</span><strong id="gpx-res-time">-</strong></div>
+            </div>
+
+            <!-- 発着点トリミング -->
+            <div class="space-y-2">
+              <div class="text-[11px] font-semibold text-slate-600">集合・解散付近／ログ切り忘れの軌跡カット（割合指定・個別設定）:</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-600">開始側（前）カット:</span>
+                    <span id="gpx-trim-start-val" class="font-mono font-bold text-twv-800">0% (0.0 km)</span>
+                  </div>
+                  <input type="range" id="gpx-trim-start-slider" min="0" max="49" step="1" value="0" oninput="refreshGpxSimplification()" class="w-full accent-twv-700 h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+                </div>
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-600">終了側（後）カット:</span>
+                    <span id="gpx-trim-end-val" class="font-mono font-bold text-twv-800">0% (0.0 km)</span>
+                  </div>
+                  <input type="range" id="gpx-trim-end-slider" min="0" max="49" step="1" value="0" oninput="refreshGpxSimplification()" class="w-full accent-twv-700 h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+                </div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-400">
+                <span>0%</span>
+                <span id="gpx-simplify-info">描画点数: 0点</span>
+                <span>最大各49%カット</span>
+              </div>
+            </div>
+
+            <div id="gpx-waypoints-detected" class="hidden bg-twv-50 border border-twv-200 rounded-lg p-2 text-[11px]">
+              <span class="font-bold text-twv-800 block mb-0.5">自動抽出された通過地点（時刻順）:</span>
+              <p id="gpx-waypoints-text" class="text-slate-700 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TWV計画書・報告書メタデータ -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">計画書ID <span class="text-red-500">*</span></label>
+            <input type="text" id="form-trip-id" required placeholder="例: twv2025_47" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">年度（4月基準） <span class="text-red-500">*</span></label>
+            <input type="number" id="form-fiscal-year" required value="2026" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">山行形態 <span class="text-red-500">*</span></label>
+            <select id="form-category" onchange="refreshGpxSimplification()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">合宿・企画種別 <span class="text-red-500">*</span></label>
+            <select id="form-camp-type" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">山行名 <span class="text-red-500">*</span></label>
+          <input type="text" id="form-title" required placeholder="例: 新歓山行 雲取山（鴨沢ルート）" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs">
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">入山日 <span class="text-red-500">*</span></label>
+            <input type="date" id="form-start-date" required onchange="syncFiscalYearFromDate()" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">下山日 <span class="text-red-500">*</span></label>
+            <input type="date" id="form-end-date" required class="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">入山地域 <span class="text-red-500">*</span></label>
+            <select id="form-area" required class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">公開区分</label>
+            <select id="form-public" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
+              <option value="true">一般公開可(新歓OK)</option>
+              <option value="false">現役部員限定</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">登山計画書 URL（Googleドキュメント）</label>
+            <input type="url" id="form-plan-url" placeholder="https://docs.google.com/document/d/..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">山行報告書(FB) URL（Googleドキュメント）</label>
+            <input type="url" id="form-fb-url" placeholder="https://docs.google.com/document/d/..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs">
+          </div>
+        </div>
+
+        <!-- 代表座標 -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">代表座標（GPX読込時は自動設定）</span>
+            <button type="button" onclick="startLocationPicking('main')" class="text-xs bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-md font-medium flex items-center gap-1 transition">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+              地図クリックで指定
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" step="any" id="form-lat" required value="35.8555" placeholder="緯度" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs">
+            <input type="number" step="any" id="form-lng" required value="138.9438" placeholder="経度" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs">
+          </div>
+        </div>
+
+        <div class="pt-3 flex items-center justify-between gap-2 border-t border-slate-200">
+          <button type="button" id="form-delete-exp-btn" onclick="handleDeleteExpedition()" class="hidden px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-semibold flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            この山行を削除
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeExpeditionModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-xs font-semibold">キャンセル</button>
+            <button type="submit" class="px-5 py-2 bg-twv-700 hover:bg-twv-800 text-white rounded-lg text-xs font-bold shadow-sm">保存して地図に反映</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル②：汎用地点ピンの任意プロット・編集（山行ごとのログ追記対応） -->
+  <div id="note-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-amber-600 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="map-pin" class="w-5 h-5"></i>
+          <h3 id="note-modal-title" class="font-bold text-sm sm:text-base">地点ピンの登録・編集</h3>
+        </div>
+        <button onclick="closeNoteModal()" class="text-amber-100 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="note-form" onsubmit="handleSaveFieldNote(event)" class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <input type="hidden" id="note-edit-id" value="">
+
+        <!-- 地点自体の基本情報 -->
+        <div class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">地点の基本情報（全山行で共通）</div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">地点タイトル・名称 <span class="text-red-500">*</span></label>
+            <input type="text" id="note-title" required placeholder="例: 七ツ石小屋 水場、鴨沢駐車場" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">地点ピン種別 <span class="text-red-500">*</span></label>
+              <select id="note-type" required class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold"></select>
+            </div>
+            <div class="flex flex-col justify-end">
+              <div class="flex items-center gap-1 font-mono text-[11px] bg-white px-2 py-1.5 border border-slate-300 rounded-lg">
+                <input type="number" step="any" id="note-lat" required class="w-full outline-none bg-transparent text-xs" placeholder="緯度">
+                <span class="text-slate-400">,</span>
+                <input type="number" step="any" id="note-lng" required class="w-full outline-none bg-transparent text-xs" placeholder="経度">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 山行ごとの観測記録・メモ一覧 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1">
+              <i data-lucide="history" class="w-3.5 h-3.5 text-amber-600"></i>
+              山行ごとの記録・メモ (<span id="note-logs-count">0</span>件)
+            </span>
+          </div>
+          <div id="note-logs-list" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- 新しい山行の記録を追記するフォーム -->
+        <div class="space-y-2.5 bg-amber-50/70 p-3.5 rounded-xl border border-amber-200">
+          <div class="text-xs font-bold text-amber-900 flex items-center gap-1">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-amber-600"></i>
+            <span id="note-new-log-heading">山行の記録を追加</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">山行ID</label>
+              <select id="note-trip-id" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs"></select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">記録・観測日</label>
+              <input type="date" id="note-observed-date" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">状況・信頼度</label>
+            <select id="note-reliability" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+              <option value="確認済み・良好">確認済み・良好</option>
+              <option value="信頼できる">信頼できる</option>
+              <option value="要注意・不安定">要注意・不安定</option>
+              <option value="通行困難・閉鎖/枯渇">通行困難・閉鎖/枯渇</option>
+              <option value="参考情報">参考情報</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">現地メモ・詳細状況</label>
+            <textarea id="note-description" rows="2" placeholder="この山行で確認した水量・幕営状況・危険箇所などを記入..." class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="addLogToCurrentNote()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              この記録をリストに追加
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-2 border-t border-slate-200">
+          <button type="button" id="note-delete-btn" onclick="handleDeleteFieldNote()" class="hidden px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-semibold flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            ピン全体を削除
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeNoteModal()" class="px-3.5 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-xs font-semibold">キャンセル</button>
+            <button type="submit" class="px-4 py-2 bg-twv-700 hover:bg-twv-800 text-white rounded-lg text-xs font-bold shadow-sm">変更を保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル③：GeoJSONエクスポート（GitHub更新用） -->
+  <div id="export-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-twv-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="git-branch" class="w-5 h-5 text-emerald-300"></i>
+          <h3 class="font-bold text-base">GeoJSONデータの書き出し（GitHub更新用）</h3>
+        </div>
+        <button onclick="closeExportModal()" class="text-twv-200 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
+        <p class="leading-relaxed">
+          現在アプリに登録・編集されているデータを、GitHub Pages 本番環境用の標準 GeoJSON 形式でダウンロードします。
+        </p>
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2 text-xs">
+          <div class="font-bold text-slate-800">本番反映手順:</div>
+          <ol class="list-decimal list-inside space-y-1 text-slate-600">
+            <li>下の2つのボタンから <code class="bg-white px-1.5 py-0.5 rounded border font-mono">expeditions.geojson</code> と <code class="bg-white px-1.5 py-0.5 rounded border font-mono">field_notes.geojson</code> を保存します。</li>
+            <li>GitHub リポジトリの <code class="bg-white px-1.5 py-0.5 rounded border font-mono">data/</code> フォルダへ上書きアップロード（コミット）すると全端末に反映されます。</li>
+          </ol>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <button onclick="downloadExpeditionsGeoJSON()" class="px-4 py-3 bg-twv-700 hover:bg-twv-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            expeditions.geojson を保存
+          </button>
+          <button onclick="downloadFieldNotesGeoJSON()" class="px-4 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            field_notes.geojson を保存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル④：既存GeoJSONインポート -->
+  <div id="import-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-slate-800 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="upload" class="w-5 h-5 text-emerald-300"></i>
+          <h3 class="font-bold text-base">既存 GeoJSON ファイルの読み込み</h3>
+        </div>
+        <button onclick="closeImportModal()" class="text-slate-300 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
+        <p class="leading-relaxed">手元に保存してある <code class="font-mono bg-slate-100 px-1 rounded">expeditions.geojson</code> または <code class="font-mono bg-slate-100 px-1 rounded">field_notes.geojson</code> を読み込み、現在の画面データに統合します。</p>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">山行マスター (expeditions.geojson)</label>
+            <input type="file" accept=".geojson,.json" onchange="handleImportGeoJSON(event, 'expeditions')" class="w-full text-xs border border-slate-300 rounded-lg p-2 bg-slate-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">地点ピンデータ (field_notes.geojson)</label>
+            <input type="file" accept=".geojson,.json" onchange="handleImportGeoJSON(event, 'notes')" class="w-full text-xs border border-slate-300 rounded-lg p-2 bg-slate-50">
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end">
+          <button onclick="closeImportModal()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-xs font-bold">閉じる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル⑤：管理者画面 パスコード認証 -->
+  <div id="admin-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-indigo-700 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-indigo-200"></i>
+          <h3 class="font-bold text-base">管理者認証</h3>
+        </div>
+        <button type="button" onclick="closeAdminAuthModal()" class="text-indigo-200 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleAdminAuthSubmit(event)" class="p-5 space-y-4 text-xs sm:text-sm">
+        <p class="text-slate-600 leading-relaxed">
+          マスター設定の変更は管理者のみに制限されています。管理者用パスコードを入力してください。
+        </p>
+        <div>
+          <label for="admin-passcode-input" class="block text-xs font-bold text-slate-700 mb-1">パスコード</label>
+          <input type="password" id="admin-passcode-input" required autocomplete="current-password" placeholder="パスコードを入力"
+            class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <p id="admin-auth-error" class="hidden text-xs text-rose-600 font-semibold mt-1.5">パスコードが正しくありません。</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeAdminAuthModal()" class="px-3.5 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-xs font-semibold">キャンセル</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm flex items-center gap-1.5">
+            <i data-lucide="unlock" class="w-3.5 h-3.5"></i>
+            認証して開く
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
+    <i data-lucide="info" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-message">メッセージ</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. マスター設定デフォルト定義（data/master_config.json 未取得時のみ使用）
+    // =========================================================================
+    const MASTER_STORAGE_KEY = 'twv_master_config_v2';
+
+    const DEFAULT_MASTER_CONFIG = {
+      areas: ['その他山域'],
+      areaBounds: [],
+      categories: [
+        { name: '道', hex: '#d97706' }
+      ],
+      campTypes: ['個人山行'],
+      campTypeCategories: { '個人山行': [] },
+      pinTypes: [
+        { name: 'その他・メモ', emoji: '📌', bg: '#475569', hideInPublic: false }
+      ]
+    };
+
+    let masterConfig = JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG));
+
+    // マスター参照ヘルパー
+    function getCategoryHex(catName) {
+      const found = masterConfig.categories.find(c => c.name === catName);
+      return found ? found.hex : '#475569';
+    }
+
+    function getPinTypeConfig(pinName) {
+      const found = masterConfig.pinTypes.find(p => p.name === pinName);
+      if (found) return found;
+      if (pinName === '危険箇所') {
+        const alt = masterConfig.pinTypes.find(p => p.name.startsWith('危険箇所'));
+        if (alt) return alt;
+      }
+      return { name: pinName || 'その他・メモ', emoji: '📌', bg: '#475569', hideInPublic: false };
+    }
+
+    // 地点ピンの logs 配列を正規化するヘルパー（旧形式データ互換）
+    function normalizeFieldNote(note) {
+      if (Array.isArray(note.logs) && note.logs.length > 0) {
+        return {
+          note_id: note.note_id || 'fn_' + Math.random().toString(36).slice(2, 8),
+          title: note.title || '',
+          note_type: note.note_type || 'その他・メモ',
+          lat: Number(note.lat),
+          lng: Number(note.lng),
+          logs: note.logs.map(l => ({
+            trip_id: l.trip_id || '',
+            observed_date: l.observed_date || '',
+            reliability: l.reliability || '確認済み・良好',
+            description: l.description || ''
+          }))
+        };
+      }
+      const logs = [];
+      if (note.description || note.trip_id || note.observed_date) {
+        logs.push({
+          trip_id: note.trip_id || '',
+          observed_date: note.observed_date || '',
+          reliability: note.reliability || '確認済み・良好',
+          description: note.description || ''
+        });
+      }
+      return {
+        note_id: note.note_id || 'fn_' + Math.random().toString(36).slice(2, 8),
+        title: note.title || '',
+        note_type: note.note_type || 'その他・メモ',
+        lat: Number(note.lat),
+        lng: Number(note.lng),
+        logs
+      };
+    }
+
+    function noteHasTrip(note, tripId) {
+      return (note.logs || []).some(l => l.trip_id === tripId);
+    }
+
+    function getLatestNoteLog(note) {
+      const logs = note.logs || [];
+      if (logs.length === 0) return null;
+      return [...logs].sort((a, b) => (b.observed_date || '').localeCompare(a.observed_date || ''))[0];
+    }
+
+    // =========================================================================
+    // 2. アプリケーション状態管理（2段階モード切替）
+    // =========================================================================
+    const ADMIN_SESSION_KEY = 'twv_admin_unlocked_v1';
+    const ADMIN_PASSCODE = 'twv-admin';
+
+    let expeditions = [];
+    let fieldNotes = [];
+    let peaksDatabase = [];
+    let appMode = 'main';
+    let isAdminUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+    let isPublicPreview = false;
+    let selectedYears = new Set();
+    let selectedCategories = new Set();
+    let selectedCampTypes = new Set();
+    let filtersInitialized = false;
+    let showOtherCampTypes = false;
+    let selectedPeak = null;
+    let currentDetailTripId = null;
+    let lastFilteredExp = [];
+    let lastFilteredNotes = [];
+
+    let parsedGpxState = null;
+    let pickingTargetMode = null;
+    let presetPinTripId = null;
+    let editingNoteLogs = [];
+
+    // =========================================================================
+    // 3. Leaflet 地図・国土地理院タイル初期化
+    // =========================================================================
+    const gsiStd = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院（標準地図）</a>',
+      maxZoom: 18
+    });
+    const gsiPale = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院（淡色地図）</a>',
+      maxZoom: 18
+    });
+    const gsiPhoto = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院（航空写真）</a>',
+      maxZoom: 18
+    });
+
+    const map = L.map('map', {
+      center: [36.55, 138.65],
+      zoom: 7,
+      layers: [gsiStd],
+      zoomControl: false
+    });
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.control.layers({
+      '地理院地図（標準・等高線）': gsiStd,
+      '地理院地図（淡色地図）': gsiPale,
+      '地理院地図（航空写真）': gsiPhoto
+    }, null, { position: 'topright' }).addTo(map);
+
+    const routesLayerGroup = L.layerGroup().addTo(map);
+    const markersLayerGroup = L.layerGroup().addTo(map);
+    const fieldNotesLayerGroup = L.layerGroup().addTo(map);
+    const gsiPeaksLayerGroup = L.layerGroup().addTo(map);
+    const previewLayerGroup = L.layerGroup().addTo(map);
+
+    // =========================================================================
+    // 4. マスター設定の読み込み・保存・同期（data/master_config.json を正とする）
+    // =========================================================================
+    async function loadMasterConfiguration() {
+      // 1. リポジトリの data/master_config.json を最優先で取得（ファイル差し替えだけで自動反映）
+      try {
+        const res = await fetch('./data/master_config.json', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          masterConfig = normalizeMasterConfig(json);
+          try {
+            localStorage.setItem(MASTER_STORAGE_KEY, JSON.stringify(masterConfig));
+          } catch (_) {}
+          return;
+        }
+      } catch (_) {}
+
+      // 2. 取得できない環境（オフライン等）のみ localStorage をフォールバック使用
+      const savedLocal = localStorage.getItem(MASTER_STORAGE_KEY);
+      if (savedLocal) {
+        try {
+          const parsed = JSON.parse(savedLocal);
+          if (parsed && Array.isArray(parsed.areas) && Array.isArray(parsed.categories)) {
+            masterConfig = normalizeMasterConfig(parsed);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // 3. 最終フォールバック
+      masterConfig = JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG));
+    }
+
+    function normalizeMasterConfig(raw) {
+      return {
+        areas: Array.isArray(raw.areas) && raw.areas.length ? raw.areas : [...DEFAULT_MASTER_CONFIG.areas],
+        areaBounds: Array.isArray(raw.areaBounds) ? raw.areaBounds : [],
+        categories: Array.isArray(raw.categories) && raw.categories.length ? raw.categories : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.categories)),
+        campTypes: Array.isArray(raw.campTypes) && raw.campTypes.length ? raw.campTypes : [...DEFAULT_MASTER_CONFIG.campTypes],
+        campTypeCategories: (raw.campTypeCategories && typeof raw.campTypeCategories === 'object')
+          ? raw.campTypeCategories
+          : {},
+        pinTypes: Array.isArray(raw.pinTypes) && raw.pinTypes.length ? raw.pinTypes : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.pinTypes))
+      };
+    }
+
+    function getCampTypePriorityCategories(campTypeName) {
+      const cfg = masterConfig.campTypeCategories || {};
+      const list = cfg[campTypeName];
+      return Array.isArray(list) ? list : [];
+    }
+
+    // GeoJSON内の未登録マスター項目を自動でマスターへ取り込む
+    function syncMasterFromLoadedData() {
+      peaksDatabase.forEach(p => {
+        if (p.area && !masterConfig.areas.includes(p.area)) masterConfig.areas.push(p.area);
+      });
+      expeditions.forEach(e => {
+        if (e.area && !masterConfig.areas.includes(e.area)) masterConfig.areas.push(e.area);
+        if (e.camp_type && !masterConfig.campTypes.includes(e.camp_type)) masterConfig.campTypes.push(e.camp_type);
+        if (e.category && !masterConfig.categories.some(c => c.name === e.category)) {
+          masterConfig.categories.push({ name: e.category, hex: '#475569' });
+        }
+      });
+      fieldNotes.forEach(n => {
+        if (n.note_type && !masterConfig.pinTypes.some(p => p.name === n.note_type)) {
+          masterConfig.pinTypes.push({ name: n.note_type, emoji: '📌', bg: '#475569', hideInPublic: false });
+        }
+      });
+    }
+
+    function persistAndSyncMasterConfig() {
+      try {
+        localStorage.setItem(MASTER_STORAGE_KEY, JSON.stringify(masterConfig));
+      } catch (_) {}
+
+      masterConfig.categories.forEach(c => selectedCategories.add(c.name));
+      masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
+
+      syncMasterDrivenSelects();
+      renderMapLegend();
+      rebuildFilterControls();
+      applyFilters();
+      renderAdminPanel();
+    }
+
+    function syncMasterDrivenSelects() {
+      const filterPinSel = document.getElementById('filter-pin-type');
+      if (filterPinSel) {
+        const prev = filterPinSel.value;
+        filterPinSel.innerHTML = `<option value="all">すべての地点ピン</option>` +
+          masterConfig.pinTypes.map(p => `<option value="${p.name}">${p.emoji} ${p.name}</option>`).join('');
+        if (masterConfig.pinTypes.some(p => p.name === prev)) filterPinSel.value = prev;
+      }
+
+      const formCatSel = document.getElementById('form-category');
+      if (formCatSel) {
+        const prev = formCatSel.value;
+        formCatSel.innerHTML = masterConfig.categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+        if (masterConfig.categories.some(c => c.name === prev)) formCatSel.value = prev;
+      }
+
+      const formCampSel = document.getElementById('form-camp-type');
+      if (formCampSel) {
+        const prev = formCampSel.value;
+        formCampSel.innerHTML = masterConfig.campTypes.map(ct => `<option value="${ct}">${ct}</option>`).join('');
+        if (masterConfig.campTypes.includes(prev)) formCampSel.value = prev;
+      }
+
+      const formAreaSel = document.getElementById('form-area');
+      if (formAreaSel) {
+        const prev = formAreaSel.value;
+        formAreaSel.innerHTML = masterConfig.areas.map(a => `<option value="${a}">${a}</option>`).join('');
+        if (masterConfig.areas.includes(prev)) formAreaSel.value = prev;
+      }
+
+      const noteTypeSel = document.getElementById('note-type');
+      if (noteTypeSel) {
+        const prev = noteTypeSel.value;
+        noteTypeSel.innerHTML = masterConfig.pinTypes.map(p => `<option value="${p.name}">${p.emoji} ${p.name}</option>`).join('');
+        if (masterConfig.pinTypes.some(p => p.name === prev)) noteTypeSel.value = prev;
+      }
+    }
+
+    function renderMapLegend() {
+      const box = document.getElementById('map-legend-box');
+      if (!box) return;
+      const catHtml = masterConfig.categories.map(c => `
+        <div class="flex items-center gap-1.5 truncate">
+          <span class="w-3 h-1.5 rounded-full shrink-0 inline-block" style="background:${c.hex};"></span>
+          <span class="truncate">${c.name}</span>
+        </div>
+      `).join('');
+
+      const pinHtml = masterConfig.pinTypes.map(p => `
+        <div class="truncate">${p.emoji} ${p.name}</div>
+      `).join('');
+
+      box.innerHTML = `
+        <div class="font-bold text-slate-700 border-b border-slate-100 pb-1">山行形態カラー</div>
+        <div class="grid grid-cols-2 gap-x-2.5 gap-y-1">${catHtml}</div>
+        <div class="font-bold text-slate-700 border-b border-slate-100 pb-1 pt-1">地点ピン種別</div>
+        <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-slate-600">${pinHtml}</div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. 2段階モード切替制御（地図・アーカイブ / 管理者画面）
+    // =========================================================================
+    function updateAdminButtonIcon() {
+      const icon = document.getElementById('mode-btn-admin-icon');
+      if (!icon) return;
+      icon.setAttribute('data-lucide', isAdminUnlocked ? 'settings' : 'lock');
+      lucide.createIcons();
+    }
+
+    function openAdminAuthModal() {
+      const modal = document.getElementById('admin-auth-modal');
+      const input = document.getElementById('admin-passcode-input');
+      const err = document.getElementById('admin-auth-error');
+      err.classList.add('hidden');
+      input.value = '';
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+      lucide.createIcons();
+    }
+
+    function closeAdminAuthModal() {
+      document.getElementById('admin-auth-modal').classList.add('hidden');
+    }
+
+    function handleAdminAuthSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('admin-passcode-input');
+      const err = document.getElementById('admin-auth-error');
+      const val = input.value.trim();
+      if (!val) return;
+
+      if (val === ADMIN_PASSCODE) {
+        isAdminUnlocked = true;
+        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+        closeAdminAuthModal();
+        updateAdminButtonIcon();
+        setAppMode('admin');
+      } else {
+        err.classList.remove('hidden');
+        input.select();
+      }
+    }
+
+    function lockAdminSession() {
+      isAdminUnlocked = false;
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      updateAdminButtonIcon();
+      setAppMode('main');
+      showToast('管理者画面をロックしました');
+    }
+
+    function setAppMode(mode) {
+      if (mode === 'admin' && !isAdminUnlocked) {
+        openAdminAuthModal();
+        return;
+      }
+
+      appMode = mode;
+      const btnMain = document.getElementById('mode-btn-main');
+      const btnAdmin = document.getElementById('mode-btn-admin');
+      const actionToolbar = document.getElementById('action-toolbar');
+      const mapWorkspace = document.getElementById('map-workspace');
+      const adminWorkspace = document.getElementById('admin-workspace');
+      const btnPublicPreview = document.getElementById('btn-public-preview');
+
+      const inactiveClass = 'px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1.5 transition shrink-0';
+
+      btnMain.className = inactiveClass;
+      btnAdmin.className = inactiveClass;
+      cancelLocationPicking();
+
+      if (mode === 'main') {
+        btnMain.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1.5 transition shrink-0';
+        mapWorkspace.classList.remove('hidden');
+        adminWorkspace.classList.add('hidden');
+        actionToolbar.classList.toggle('hidden', isPublicPreview);
+        btnPublicPreview.classList.remove('md:hidden');
+        btnPublicPreview.classList.add('md:flex');
+        map.invalidateSize();
+        applyFilters();
+        if (currentDetailTripId) openDetailDrawer(currentDetailTripId, false);
+      } else if (mode === 'admin') {
+        btnAdmin.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-500 text-white shadow-xs flex items-center gap-1.5 transition shrink-0';
+        mapWorkspace.classList.add('hidden');
+        adminWorkspace.classList.remove('hidden');
+        actionToolbar.classList.add('hidden');
+        btnPublicPreview.classList.add('md:hidden');
+        btnPublicPreview.classList.remove('md:flex');
+        closeDetailDrawer();
+        renderAdminPanel();
+        showToast('管理者画面に切り替えました（マスター項目の追加・削除・並べ替え）');
+      }
+
+      lucide.createIcons();
+    }
+
+    function togglePublicPreview() {
+      isPublicPreview = !isPublicPreview;
+      updatePublicPreviewButtons();
+      document.getElementById('action-toolbar').classList.toggle('hidden', isPublicPreview || appMode !== 'main');
+      applyFilters();
+      if (currentDetailTripId) {
+        const current = expeditions.find(e => e.trip_id === currentDetailTripId);
+        if (current && (!isPublicPreview || current.is_public)) {
+          openDetailDrawer(currentDetailTripId, false);
+        } else {
+          closeDetailDrawer();
+        }
+      }
+      showToast(isPublicPreview ? '外部公開プレビュー表示（非公開山行・編集UI・制限ピンをマスク）' : '部内表示に戻しました');
+    }
+
+    function updatePublicPreviewButtons() {
+      const btn = document.getElementById('btn-public-preview');
+      const lbl = document.getElementById('public-preview-label');
+      const mLbl = document.getElementById('mobile-public-label');
+      if (isPublicPreview) {
+        btn.className = 'hidden md:flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white border border-emerald-400 transition shrink-0';
+        lbl.textContent = '外部公開プレビュー';
+        if (mLbl) mLbl.textContent = '表示: 外部公開プレビュー';
+      } else {
+        btn.className = 'hidden md:flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-twv-800 hover:bg-twv-700 text-twv-100 border border-twv-700 transition shrink-0';
+        lbl.textContent = '部内表示';
+        if (mLbl) mLbl.textContent = '表示: 部内表示';
+      }
+    }
+
+    // =========================================================================
+    // 6. 管理者画面 UI描画＆マスター操作ロジック
+    // =========================================================================
+    function renderAdminPanel() {
+      document.getElementById('admin-count-areas').textContent = `${masterConfig.areas.length}件`;
+      document.getElementById('admin-list-areas').innerHTML = masterConfig.areas.map((area, idx) => `
+        <div class="flex items-center justify-between px-3.5 py-2 bg-white hover:bg-slate-50 text-xs">
+          <span class="font-bold text-slate-800">${area}</span>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="moveMasterItem('areas', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" title="上へ">▲</button>
+            <button type="button" onclick="moveMasterItem('areas', ${idx}, 1)" ${idx === masterConfig.areas.length - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" title="下へ">▼</button>
+            <button type="button" onclick="deleteMasterItem('areas', ${idx})" class="p-1 text-red-500 hover:bg-red-50 rounded ml-1" title="削除">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('admin-count-camptypes').textContent = `${masterConfig.campTypes.length}件`;
+      const newCampCatsEl = document.getElementById('admin-new-camptype-cats');
+      if (newCampCatsEl) {
+        newCampCatsEl.innerHTML = masterConfig.categories.map(cat => `
+          <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-semibold text-slate-700 cursor-pointer hover:bg-slate-100 select-none">
+            <input type="checkbox" class="admin-new-camptype-cat-cb accent-indigo-600" value="${cat.name}">
+            <span class="w-1.5 h-1.5 rounded-full" style="background:${cat.hex};"></span>
+            ${cat.name}
+          </label>
+        `).join('');
+      }
+      document.getElementById('admin-list-camptypes').innerHTML = masterConfig.campTypes.map((ct, idx) => {
+        const linkedCats = getCampTypePriorityCategories(ct);
+        const isCommon = linkedCats.length === 0;
+        const catPillsHtml = masterConfig.categories.map(cat => {
+          const active = linkedCats.includes(cat.name);
+          return `
+            <button type="button" onclick="toggleCampTypeCategory('${ct}', '${cat.name}')"
+              class="px-1.5 py-0.5 rounded text-[10px] font-bold border transition flex items-center gap-1 ${
+                active
+                  ? 'text-white border-transparent shadow-2xs'
+                  : 'bg-white text-slate-400 border-slate-200 hover:border-slate-400 hover:text-slate-600'
+              }"
+              style="${active ? `background:${cat.hex};` : ''}"
+              title="クリックして「${cat.name}」での優先表示を切替">
+              ${cat.name}
+            </button>
+          `;
+        }).join('');
+        return `
+          <div class="px-3.5 py-2 bg-white hover:bg-slate-50 text-xs space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-bold text-slate-800 truncate">${ct}</span>
+                ${isCommon ? `<span class="text-[10px] bg-slate-100 text-slate-500 border border-slate-200 px-1.5 py-0.5 rounded font-medium shrink-0">共通</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="moveMasterItem('campTypes', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" title="上へ">▲</button>
+                <button type="button" onclick="moveMasterItem('campTypes', ${idx}, 1)" ${idx === masterConfig.campTypes.length - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" title="下へ">▼</button>
+                <button type="button" onclick="deleteMasterItem('campTypes', ${idx})" class="p-1 text-red-500 hover:bg-red-50 rounded ml-1" title="削除">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center flex-wrap gap-1">
+              <span class="text-[10px] text-slate-400 mr-0.5">優先形態:</span>
+              ${catPillsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('admin-count-categories').textContent = `${masterConfig.categories.length}件`;
+      document.getElementById('admin-list-categories').innerHTML = masterConfig.categories.map((cat, idx) => `
+        <div class="flex items-center justify-between px-3.5 py-2 bg-white hover:bg-slate-50 text-xs">
+          <div class="flex items-center gap-2.5">
+            <input type="color" value="${cat.hex}" onchange="updateCategoryColor(${idx}, this.value)" class="w-6 h-6 p-0 border border-slate-300 rounded cursor-pointer" title="色を変更">
+            <span class="font-bold text-slate-800">${cat.name}</span>
+            <span class="font-mono text-[10px] text-slate-400">${cat.hex}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="moveMasterItem('categories', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30">▲</button>
+            <button type="button" onclick="moveMasterItem('categories', ${idx}, 1)" ${idx === masterConfig.categories.length - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30">▼</button>
+            <button type="button" onclick="deleteMasterItem('categories', ${idx})" class="p-1 text-red-500 hover:bg-red-50 rounded ml-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('admin-count-pintypes').textContent = `${masterConfig.pinTypes.length}件`;
+      document.getElementById('admin-list-pintypes').innerHTML = masterConfig.pinTypes.map((pin, idx) => `
+        <div class="flex items-center justify-between px-3.5 py-2 bg-white hover:bg-slate-50 text-xs gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs shrink-0 border border-white shadow-2xs" style="background:${pin.bg};">${pin.emoji}</span>
+            <span class="font-bold text-slate-800 truncate">${pin.name}</span>
+            ${pin.hideInPublic ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold shrink-0">外部非公開</span>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <input type="color" value="${pin.bg}" onchange="updatePinTypeColor(${idx}, this.value)" class="w-5 h-5 p-0 border border-slate-300 rounded cursor-pointer" title="背景色変更">
+            <button type="button" onclick="togglePinTypePublicMask(${idx})" class="px-1.5 py-0.5 text-[10px] border rounded ${pin.hideInPublic ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-500'}" title="外部公開時の表示/非表示切替">
+              ${pin.hideInPublic ? '非公開' : '公開'}
+            </button>
+            <button type="button" onclick="moveMasterItem('pinTypes', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30">▲</button>
+            <button type="button" onclick="moveMasterItem('pinTypes', ${idx}, 1)" ${idx === masterConfig.pinTypes.length - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30">▼</button>
+            <button type="button" onclick="deleteMasterItem('pinTypes', ${idx})" class="p-1 text-red-500 hover:bg-red-50 rounded ml-0.5">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function adminAddArea(e) {
+      e.preventDefault();
+      const input = document.getElementById('admin-new-area');
+      const val = input.value.trim();
+      if (!val) return;
+      if (masterConfig.areas.includes(val)) {
+        showToast('同じ名前の入山地域が既に登録されています');
+        return;
+      }
+      masterConfig.areas.push(val);
+      input.value = '';
+      persistAndSyncMasterConfig();
+      showToast(`入山地域「${val}」を追加しました`);
+    }
+
+    function adminAddCampType(e) {
+      e.preventDefault();
+      const input = document.getElementById('admin-new-camptype');
+      const val = input.value.trim();
+      if (!val) return;
+      if (masterConfig.campTypes.includes(val)) {
+        showToast('同じ名前の合宿・企画種別が既に登録されています');
+        return;
+      }
+      const checkedCats = Array.from(document.querySelectorAll('.admin-new-camptype-cat-cb:checked')).map(cb => cb.value);
+      if (!masterConfig.campTypeCategories) masterConfig.campTypeCategories = {};
+      masterConfig.campTypeCategories[val] = checkedCats;
+      masterConfig.campTypes.push(val);
+      input.value = '';
+      persistAndSyncMasterConfig();
+      showToast(`合宿・企画種別「${val}」を追加しました`);
+    }
+
+    function toggleCampTypeCategory(campTypeName, catName) {
+      if (!masterConfig.campTypeCategories) masterConfig.campTypeCategories = {};
+      const current = Array.isArray(masterConfig.campTypeCategories[campTypeName])
+        ? [...masterConfig.campTypeCategories[campTypeName]]
+        : [];
+      const idx = current.indexOf(catName);
+      if (idx !== -1) current.splice(idx, 1);
+      else current.push(catName);
+      masterConfig.campTypeCategories[campTypeName] = current;
+      persistAndSyncMasterConfig();
+    }
+
+    function adminAddCategory(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('admin-new-cat-name');
+      const colorInput = document.getElementById('admin-new-cat-color');
+      const name = nameInput.value.trim();
+      const hex = colorInput.value;
+      if (!name) return;
+      if (masterConfig.categories.some(c => c.name === name)) {
+        showToast('同じ名前の山行形態が既に登録されています');
+        return;
+      }
+      masterConfig.categories.push({ name, hex });
+      nameInput.value = '';
+      persistAndSyncMasterConfig();
+      showToast(`山行形態「${name}」を追加しました`);
+    }
+
+    function adminAddPinType(e) {
+      e.preventDefault();
+      const emojiInput = document.getElementById('admin-new-pin-emoji');
+      const colorInput = document.getElementById('admin-new-pin-color');
+      const nameInput = document.getElementById('admin-new-pin-name');
+      const maskInput = document.getElementById('admin-new-pin-mask');
+
+      const name = nameInput.value.trim();
+      const emoji = emojiInput.value.trim() || '📍';
+      const bg = colorInput.value;
+      const hideInPublic = maskInput.checked;
+
+      if (!name) return;
+      if (masterConfig.pinTypes.some(p => p.name === name)) {
+        showToast('同じ名前の地点ピン種別が既に登録されています');
+        return;
+      }
+      masterConfig.pinTypes.push({ name, emoji, bg, hideInPublic });
+      nameInput.value = '';
+      maskInput.checked = false;
+      persistAndSyncMasterConfig();
+      showToast(`地点ピン種別「${emoji} ${name}」を追加しました`);
+    }
+
+    function moveMasterItem(key, index, delta) {
+      const arr = masterConfig[key];
+      const target = index + delta;
+      if (target < 0 || target >= arr.length) return;
+      const temp = arr[index];
+      arr[index] = arr[target];
+      arr[target] = temp;
+      persistAndSyncMasterConfig();
+    }
+
+    function deleteMasterItem(key, index) {
+      const arr = masterConfig[key];
+      if (arr.length <= 1) {
+        showToast('最低1件の項目を残す必要があります');
+        return;
+      }
+      const removed = arr[index];
+      arr.splice(index, 1);
+      if (key === 'campTypes' && masterConfig.campTypeCategories && removed) {
+        delete masterConfig.campTypeCategories[removed];
+      }
+      persistAndSyncMasterConfig();
+      showToast('マスター項目を削除しました');
+    }
+
+    function updateCategoryColor(index, newHex) {
+      masterConfig.categories[index].hex = newHex;
+      persistAndSyncMasterConfig();
+    }
+
+    function updatePinTypeColor(index, newHex) {
+      masterConfig.pinTypes[index].bg = newHex;
+      persistAndSyncMasterConfig();
+    }
+
+    function togglePinTypePublicMask(index) {
+      masterConfig.pinTypes[index].hideInPublic = !masterConfig.pinTypes[index].hideInPublic;
+      persistAndSyncMasterConfig();
+    }
+
+    function downloadMasterConfig() {
+      triggerJsonDownload(masterConfig, 'master_config.json');
+      showToast('master_config.json をダウンロードしました');
+    }
+
+    function handleImportMasterConfig(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          masterConfig = normalizeMasterConfig(parsed);
+          persistAndSyncMasterConfig();
+          showToast('master_config.json を読み込み、全画面に反映しました');
+        } catch (err) {
+          console.error(err);
+          showToast('master_config.json の形式が正しくありません');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function resetMasterConfigToDefault() {
+      localStorage.removeItem(MASTER_STORAGE_KEY);
+      await loadMasterConfiguration();
+      syncMasterFromLoadedData();
+      syncMasterDrivenSelects();
+      renderMapLegend();
+      rebuildFilterControls();
+      applyFilters();
+      renderAdminPanel();
+      showToast('data/master_config.json の最新設定を再読込しました');
+    }
+
+    // =========================================================================
+    // 7. 外部GeoJSON読込（data/expeditions.geojson・data/field_notes.geojson）
+    // =========================================================================
+    async function loadInitialGeoJsonData() {
+      const badge = document.getElementById('data-source-badge');
+      let loadedExp = false;
+
+      try {
+        const [expRes, noteRes] = await Promise.all([
+          fetch('./data/expeditions.geojson', { cache: 'no-store' }),
+          fetch('./data/field_notes.geojson', { cache: 'no-store' })
+        ]);
+
+        if (expRes.ok) {
+          const expJson = await expRes.json();
+          expeditions = parseExpeditionsFromGeoJSON(expJson);
+          loadedExp = true;
+        } else {
+          expeditions = [];
+        }
+
+        if (noteRes.ok) {
+          const noteJson = await noteRes.json();
+          fieldNotes = parseFieldNotesFromGeoJSON(noteJson);
+        } else {
+          fieldNotes = [];
+        }
+      } catch (err) {
+        console.warn('外部GeoJSONの読み込みに失敗しました:', err);
+        expeditions = [];
+        fieldNotes = [];
+      }
+
+      if (badge) {
+        badge.textContent = loadedExp
+          ? `外部GeoJSON (${expeditions.length}件)`
+          : 'データ未読込';
+        badge.classList.remove('hidden');
+      }
+
+      if (!loadedExp) {
+        showToast('data/expeditions.geojson が読み込めませんでした。HTTPサーバー上または「GeoJSON読込」から開いてください');
+      }
+
+      syncMasterFromLoadedData();
+      syncMasterDrivenSelects();
+      renderMapLegend();
+      rebuildFilterControls();
+      applyFilters();
+      fitAllFeatures();
+    }
+
+    function parseExpeditionsFromGeoJSON(geojson) {
+      if (!geojson || !Array.isArray(geojson.features)) return [];
+      return geojson.features.map(f => {
+        const p = f.properties || {};
+        let route = [];
+        let lat = p.lat || 36.5;
+        let lng = p.lng || 138.5;
+
+        if (f.geometry) {
+          if (f.geometry.type === 'LineString' && Array.isArray(f.geometry.coordinates)) {
+            route = f.geometry.coordinates.map(c => [c[1], c[0]]);
+            if (route.length > 0) {
+              const mid = route[Math.floor(route.length / 2)];
+              lat = mid[0];
+              lng = mid[1];
+            }
+          } else if (f.geometry.type === 'Point' && Array.isArray(f.geometry.coordinates)) {
+            lng = f.geometry.coordinates[0];
+            lat = f.geometry.coordinates[1];
+          }
+        }
+
+        return {
+          trip_id: p.trip_id || 'twv_unknown',
+          fiscal_year: Number(p.fiscal_year) || 2025,
+          category: p.category || '道',
+          camp_type: p.camp_type || '個人山行',
+          title: p.title || '無題の山行',
+          area: p.area || 'その他山域',
+          start_date: p.start_date || '',
+          end_date: p.end_date || p.start_date || '',
+          distance_km: p.distance_km !== undefined && p.distance_km !== null ? Number(p.distance_km) : null,
+          ascent_m: p.ascent_m !== undefined && p.ascent_m !== null ? Number(p.ascent_m) : null,
+          descent_m: p.descent_m !== undefined && p.descent_m !== null ? Number(p.descent_m) : null,
+          lat,
+          lng,
+          is_public: p.is_public !== false && p.is_public !== 'false',
+          plan_doc_url: p.plan_doc_url || '',
+          fb_doc_url: p.fb_doc_url || '',
+          route
+        };
+      });
+    }
+
+    function parseFieldNotesFromGeoJSON(geojson) {
+      if (!geojson || !Array.isArray(geojson.features)) return [];
+      return geojson.features.map(f => {
+        const p = f.properties || {};
+        const coords = f.geometry?.coordinates || [138.5, 36.5];
+        return normalizeFieldNote({
+          note_id: p.note_id || 'fn_' + Math.random().toString(36).slice(2, 8),
+          trip_id: p.trip_id || '',
+          title: p.title || '',
+          observed_date: p.observed_date || '',
+          note_type: p.note_type || 'その他・メモ',
+          reliability: p.reliability || '確認済み・良好',
+          lng: coords[0],
+          lat: coords[1],
+          description: p.description || '',
+          logs: Array.isArray(p.logs) ? p.logs : undefined
+        });
+      });
+    }
+
+    function formatTripDateRange(startDate, endDate) {
+      if (!startDate) return '-';
+      const end = endDate || startDate;
+      if (startDate === end) return `${startDate}（日帰り）`;
+      const s = new Date(`${startDate}T00:00:00`);
+      const e = new Date(`${end}T00:00:00`);
+      const diffDays = Math.round((e - s) / 86400000) + 1;
+      const sameYear = startDate.slice(0, 4) === end.slice(0, 4);
+      const endLabel = sameYear ? end.slice(5) : end;
+      return `${startDate} 〜 ${endLabel}（${diffDays}日間）`;
+    }
+
+    // =========================================================================
+    // 8. 横断フィルタUI構築 & 描画
+    // =========================================================================
+    function rebuildFilterControls() {
+      const years = Array.from(new Set(expeditions.map(e => Number(e.fiscal_year)).filter(Boolean))).sort((a, b) => b - a);
+      if (!filtersInitialized) {
+        if (years.length > 0) years.forEach(y => selectedYears.add(y));
+        masterConfig.categories.forEach(c => selectedCategories.add(c.name));
+        masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
+        if (years.length > 0) filtersInitialized = true;
+      }
+
+      const yearContainer = document.getElementById('year-filter-chips');
+      yearContainer.innerHTML = years.map(y => {
+        const active = selectedYears.has(y);
+        return `
+          <button type="button" onclick="toggleYearFilter(${y})"
+            class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border transition ${
+              active
+                ? 'bg-twv-700 text-white border-twv-700 shadow-2xs'
+                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+            }">
+            ${y}年度
+          </button>
+        `;
+      }).join('');
+
+      const catContainer = document.getElementById('category-filter-chips');
+      catContainer.innerHTML = masterConfig.categories.map(cat => {
+        const active = selectedCategories.has(cat.name);
+        return `
+          <button type="button" onclick="toggleCategoryFilter('${cat.name}')"
+            class="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 ${
+              active
+                ? 'bg-slate-800 text-white border-slate-800 shadow-2xs'
+                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+            }">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${cat.hex};"></span>
+            ${cat.name}
+          </button>
+        `;
+      }).join('');
+
+      const campContainer = document.getElementById('camptype-filter-chips');
+      const otherContainer = document.getElementById('camptype-other-chips');
+      const toggleOtherBtn = document.getElementById('toggle-other-camptypes-btn');
+
+      const prioritizedCampTypes = [];
+      const otherCampTypes = [];
+      masterConfig.campTypes.forEach(ct => {
+        const linkedCats = getCampTypePriorityCategories(ct);
+        const isCommon = linkedCats.length === 0;
+        const matchesSelected = linkedCats.some(cat => selectedCategories.has(cat));
+        if (isCommon || matchesSelected) {
+          prioritizedCampTypes.push({ name: ct, linkedCats, isCommon });
+        } else {
+          otherCampTypes.push({ name: ct, linkedCats, isCommon });
+        }
+      });
+
+      const renderCampChip = (item, isOther) => {
+        const ct = item.name;
+        const active = selectedCampTypes.has(ct);
+        const dotColor = !item.isCommon ? getCategoryHex(item.linkedCats[0]) : '#94a3b8';
+        return `
+          <button type="button" onclick="toggleCampTypeFilter('${ct}')"
+            class="px-2 py-0.5 rounded-md text-[11px] font-semibold border transition flex items-center gap-1 ${
+              active
+                ? (isOther ? 'bg-slate-600 text-white border-slate-600' : 'bg-emerald-700 text-white border-emerald-700 shadow-2xs')
+                : (isOther ? 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100')
+            }">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${active ? '#ffffff' : dotColor};opacity:${active ? 0.8 : 1};"></span>
+            ${ct}
+          </button>
+        `;
+      };
+
+      campContainer.innerHTML = prioritizedCampTypes.map(item => renderCampChip(item, false)).join('');
+
+      if (otherCampTypes.length > 0) {
+        toggleOtherBtn.classList.remove('hidden');
+        toggleOtherBtn.textContent = showOtherCampTypes
+          ? '他形態の種別を隠す'
+          : `他形態の種別 (+${otherCampTypes.length})`;
+        otherContainer.innerHTML = otherCampTypes.map(item => renderCampChip(item, true)).join('');
+        otherContainer.classList.toggle('hidden', !showOtherCampTypes);
+      } else {
+        toggleOtherBtn.classList.add('hidden');
+        otherContainer.classList.add('hidden');
+        otherContainer.innerHTML = '';
+      }
+
+      const areaSelect = document.getElementById('filter-area');
+      const prevArea = areaSelect.value;
+      const areas = Array.from(new Set([...masterConfig.areas, ...expeditions.map(e => e.area).filter(Boolean)]));
+      areaSelect.innerHTML = `<option value="all">すべての地域</option>` +
+        areas.map(a => `<option value="${a}">${a}</option>`).join('');
+      if (areas.includes(prevArea)) areaSelect.value = prevArea;
+    }
+
+    function toggleYearFilter(year) {
+      if (selectedYears.has(year)) selectedYears.delete(year);
+      else selectedYears.add(year);
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function selectAllYears() {
+      expeditions.forEach(e => selectedYears.add(Number(e.fiscal_year)));
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function clearAllYears() {
+      selectedYears.clear();
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function toggleCategoryFilter(cat) {
+      if (selectedCategories.has(cat)) selectedCategories.delete(cat);
+      else selectedCategories.add(cat);
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function selectAllCategories() {
+      masterConfig.categories.forEach(c => selectedCategories.add(c.name));
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function clearAllCategories() {
+      selectedCategories.clear();
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function toggleCampTypeFilter(ct) {
+      if (selectedCampTypes.has(ct)) selectedCampTypes.delete(ct);
+      else selectedCampTypes.add(ct);
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function selectAllCampTypes() {
+      masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function clearAllCampTypes() {
+      selectedCampTypes.clear();
+      rebuildFilterControls();
+      applyFilters();
+    }
+
+    function toggleOtherCampTypes() {
+      showOtherCampTypes = !showOtherCampTypes;
+      rebuildFilterControls();
+    }
+
+    function clearKeyword() {
+      document.getElementById('filter-keyword').value = '';
+      selectedPeak = null;
+      updateSelectedPeakBadge();
+      hidePeakSuggestions();
+      applyFilters();
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-keyword').value = '';
+      selectedPeak = null;
+      updateSelectedPeakBadge();
+      hidePeakSuggestions();
+      document.getElementById('filter-area').value = 'all';
+      document.getElementById('filter-pin-type').value = 'all';
+      selectAllYears();
+      selectAllCategories();
+      selectAllCampTypes();
+    }
+
+    function handleKeywordInput() {
+      const kw = document.getElementById('filter-keyword').value;
+      if (selectedPeak && kw.trim() !== selectedPeak.name) {
+        selectedPeak = null;
+        updateSelectedPeakBadge();
+      }
+      renderPeakSuggestions();
+      applyFilters();
+    }
+
+    function hidePeakSuggestions() {
+      const dd = document.getElementById('peak-suggest-dropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    function updateSelectedPeakBadge() {
+      const badge = document.getElementById('selected-peak-badge');
+      const label = document.getElementById('selected-peak-label');
+      if (!badge || !label) return;
+      if (selectedPeak) {
+        const meta = [
+          selectedPeak.ele ? `${selectedPeak.ele.toLocaleString()}m` : '',
+          selectedPeak.area || '',
+          selectedPeak.pref || ''
+        ].filter(Boolean).join(' / ');
+        label.textContent = `▲ ${selectedPeak.name}${meta ? `（${meta}）` : ''} 通過`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderPeakSuggestions() {
+      const dd = document.getElementById('peak-suggest-dropdown');
+      if (!dd) return;
+      const rawKw = document.getElementById('filter-keyword').value.trim().toLowerCase();
+      if (rawKw === '' || selectedPeak) {
+        dd.classList.add('hidden');
+        return;
+      }
+
+      const tokens = rawKw.split(/[\s\u3000]+/).filter(Boolean);
+      const areaFilter = document.getElementById('filter-area').value;
+
+      const candidates = peaksDatabase
+        .filter(wp => {
+          if (areaFilter !== 'all' && wp.area && wp.area !== areaFilter) return false;
+          const hay = `${wp.name || ''} ${wp.area || ''} ${wp.pref || ''} ${wp.ele || ''}`.toLowerCase();
+          return tokens.every(t => hay.includes(t));
+        })
+        .slice(0, 8);
+
+      if (candidates.length === 0) {
+        dd.classList.add('hidden');
+        return;
+      }
+
+      dd.innerHTML = candidates.map(wp => {
+        const sym = wp.type === '登山口' || wp.type === '入山・下山' ? 'P' : wp.type === '山小屋' ? '⌂' : wp.type === '幕営地' ? '△' : '▲';
+        const sub = [
+          wp.ele ? `${wp.ele.toLocaleString()}m` : '',
+          wp.area || '',
+          wp.pref || ''
+        ].filter(Boolean).join(' / ');
+        const safeId = String(wp.id).replace(/'/g, "\\'");
+        return `
+          <button type="button" onmousedown="selectPeakById('${safeId}')"
+            class="w-full text-left px-3 py-2 hover:bg-emerald-50 flex items-center justify-between gap-2 transition text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center shrink-0">${sym}</span>
+              <span class="font-bold text-slate-800 truncate">${wp.name}</span>
+            </div>
+            <span class="text-[10px] text-slate-500 shrink-0">${sub}</span>
+          </button>
+        `;
+      }).join('');
+      dd.classList.remove('hidden');
+    }
+
+    function selectPeakById(peakId) {
+      const peak = peaksDatabase.find(wp => String(wp.id) === String(peakId));
+      if (!peak) return;
+      selectedPeak = peak;
+      document.getElementById('filter-keyword').value = peak.name;
+      hidePeakSuggestions();
+      updateSelectedPeakBadge();
+      applyFilters();
+      map.setView([peak.lat, peak.lng], 12);
+      showToast(`「${peak.name}${peak.area ? `（${peak.area}）` : ''}」を通過する山行で絞り込みました`);
+    }
+
+    function clearSelectedPeak() {
+      selectedPeak = null;
+      document.getElementById('filter-keyword').value = '';
+      updateSelectedPeakBadge();
+      applyFilters();
+    }
+
+    function expeditionPassesNearPeak(exp, peak, thresholdM = 500) {
+      if (!peak || isNaN(peak.lat) || isNaN(peak.lng)) return false;
+      const pts = (exp.route && exp.route.length > 0) ? exp.route : [[exp.lat, exp.lng]];
+      for (let i = 0; i < pts.length; i++) {
+        if (calcDistanceMeters(pts[i][0], pts[i][1], peak.lat, peak.lng) <= thresholdM) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function applyFilters() {
+      const kw = document.getElementById('filter-keyword').value.trim().toLowerCase();
+      const area = document.getElementById('filter-area').value;
+      const pinTypeFilter = document.getElementById('filter-pin-type').value;
+      document.getElementById('clear-keyword').classList.toggle('hidden', kw === '' && !selectedPeak);
+
+      const tokens = kw.split(/[\s\u3000]+/).filter(Boolean);
+      const matchingPeaks = (kw !== '' && !selectedPeak)
+        ? peaksDatabase.filter(wp => {
+            if (area !== 'all' && wp.area && wp.area !== area) return false;
+            const hay = `${wp.name || ''} ${wp.area || ''} ${wp.pref || ''}`.toLowerCase();
+            return tokens.every(t => hay.includes(t));
+          })
+        : [];
+
+      const filteredExp = expeditions.filter(exp => {
+        if (isPublicPreview && !exp.is_public) return false;
+        if (!selectedYears.has(Number(exp.fiscal_year))) return false;
+        if (!selectedCategories.has(exp.category)) return false;
+        const expCampType = exp.camp_type || '個人山行';
+        if (!selectedCampTypes.has(expCampType)) return false;
+        if (area !== 'all' && exp.area !== area) return false;
+
+        if (selectedPeak) {
+          if (!expeditionPassesNearPeak(exp, selectedPeak)) return false;
+        } else if (kw !== '') {
+          const relatedNotesText = fieldNotes
+            .filter(n => noteHasTrip(n, exp.trip_id))
+            .map(n => `${n.title || ''} ${n.note_type} ${(n.logs || []).map(l => l.description).join(' ')}`)
+            .join(' ');
+          const haystack = [
+            exp.trip_id,
+            exp.title,
+            exp.area,
+            exp.category,
+            expCampType,
+            relatedNotesText
+          ].join(' ').toLowerCase();
+          const hitByText = haystack.includes(kw);
+          const hitByPeak = matchingPeaks.some(peak => expeditionPassesNearPeak(exp, peak));
+          if (!hitByText && !hitByPeak) return false;
+        }
+        return true;
+      });
+
+      const visibleTripIds = new Set(filteredExp.map(e => e.trip_id));
+      const filteredNotes = fieldNotes.filter(n => {
+        const pinCfg = getPinTypeConfig(n.note_type);
+        if (isPublicPreview && pinCfg.hideInPublic) return false;
+        if (pinTypeFilter !== 'all' && pinCfg.name !== pinTypeFilter && n.note_type !== pinTypeFilter) return false;
+
+        const logs = n.logs || [];
+        const hasTripLinks = logs.some(l => l.trip_id);
+        if (hasTripLinks && !logs.some(l => !l.trip_id || visibleTripIds.has(l.trip_id))) return false;
+
+        if (kw !== '') {
+          const noteHay = `${n.title || ''} ${n.note_type} ${logs.map(l => `${l.trip_id} ${l.description}`).join(' ')}`.toLowerCase();
+          if (!noteHay.includes(kw) && !logs.some(l => l.trip_id && visibleTripIds.has(l.trip_id))) return false;
+        }
+        return true;
+      });
+
+      renderExpeditionList(filteredExp);
+      lastFilteredExp = filteredExp;
+      lastFilteredNotes = filteredNotes;
+      renderMapFeatures(filteredExp, filteredNotes);
+
+      document.getElementById('result-count').textContent = filteredExp.length;
+      document.getElementById('mobile-count').textContent = filteredExp.length;
+      document.getElementById('notes-count').textContent = filteredNotes.length;
+    }
+
+    function renderExpeditionList(list) {
+      const container = document.getElementById('record-list');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 px-4 text-slate-400">
+            <i data-lucide="compass" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+            <p class="text-sm font-bold text-slate-600">該当する山行記録がありません</p>
+            <p class="text-xs mt-1">年度・山行形態・合宿種別のチェックや検索条件を見直してください</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = list.map(exp => {
+        const hex = getCategoryHex(exp.category);
+        const noteCount = fieldNotes.filter(n => noteHasTrip(n, exp.trip_id)).length;
+        const hasRoute = exp.route && exp.route.length > 1;
+        const dateRangeText = formatTripDateRange(exp.start_date, exp.end_date);
+        const campTypeLabel = exp.camp_type || '個人山行';
+        return `
+          <article onclick="openDetailDrawer('${exp.trip_id}', true)" class="bg-white p-3.5 rounded-xl border border-slate-200 hover:border-twv-500 hover:shadow-md cursor-pointer transition group">
+            <div class="flex items-center justify-between gap-1.5 mb-1.5">
+              <div class="flex items-center gap-1 flex-wrap">
+                <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${exp.trip_id}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white" style="background:${hex};">${exp.category}</span>
+                <span class="text-[11px] font-semibold text-slate-600">${exp.area}</span>
+              </div>
+            </div>
+
+            <h3 class="font-bold text-sm text-slate-800 group-hover:text-twv-700 transition line-clamp-1 mb-1">
+              <span>${campTypeLabel}</span><span class="mx-1.5 text-slate-300 font-normal">|</span><span>${exp.title}</span>
+            </h3>
+
+            <div class="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 mb-2">
+              <i data-lucide="calendar" class="w-3 h-3 text-slate-400 shrink-0"></i>
+              <span>${dateRangeText}</span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+              <div class="flex items-center gap-2">
+                ${hasRoute ? `<span class="text-twv-700 font-medium flex items-center gap-0.5"><i data-lucide="route" class="w-3 h-3"></i>GPX</span>` : ''}
+                ${noteCount > 0 ? `<span class="text-amber-700 font-medium">📍地点${noteCount}</span>` : ''}
+              </div>
+              <span class="text-[10px] ${exp.is_public ? 'text-emerald-600' : 'text-slate-400'} font-medium">
+                ${exp.is_public ? '公開可' : '部内限定'}
+              </span>
+            </div>
+          </article>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function createExpeditionPin(hexColor) {
+      return L.divIcon({
+        className: 'custom-pin-wrapper',
+        html: `
+          <svg width="30" height="38" viewBox="0 0 32 40" fill="none" style="filter: drop-shadow(0 3px 4px rgba(0,0,0,0.35));">
+            <path d="M16 0C7.163 0 0 7.163 0 16C0 27.5 16 40 16 40C16 40 32 27.5 32 16C32 7.163 24.837 0 16 0Z" fill="${hexColor}"/>
+            <circle cx="16" cy="15" r="6" fill="white"/>
+          </svg>
+        `,
+        iconSize: [30, 38],
+        iconAnchor: [15, 38]
+      });
+    }
+
+    function createFieldNoteIcon(noteType) {
+      const cfg = getPinTypeConfig(noteType);
+      return L.divIcon({
+        className: 'custom-pin-wrapper',
+        html: `
+          <div style="width:26px;height:26px;border-radius:8px;background:${cfg.bg};border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:13px;">
+            ${cfg.emoji}
+          </div>
+        `,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+    }
+
+    function renderMapFeatures(expList, notesList) {
+      routesLayerGroup.clearLayers();
+      markersLayerGroup.clearLayers();
+      fieldNotesLayerGroup.clearLayers();
+
+      const zoom = map.getZoom();
+      const showExpPins = zoom >= 10;
+      const showNotePins = zoom >= 11;
+
+      expList.forEach(exp => {
+        const hex = getCategoryHex(exp.category);
+        if (showExpPins) {
+          const marker = L.marker([exp.lat, exp.lng], {
+            icon: createExpeditionPin(hex)
+          });
+
+          marker.bindTooltip(
+            `<div style="font-size:11px;line-height:1.4;">
+              <span style="font-family:monospace;font-weight:700;color:#334155;">[${exp.trip_id}]</span> <strong>${exp.title}</strong><br>
+              <span style="color:#64748b;">${exp.start_date} / ${exp.area} / ${exp.camp_type || '個人山行'} / ${exp.category}</span>
+            </div>`,
+            { direction: 'top', offset: [0, -32] }
+          );
+          marker.on('click', () => openDetailDrawer(exp.trip_id, false));
+          marker.addTo(markersLayerGroup);
+        }
+
+        if (exp.route && exp.route.length > 1) {
+          const line = L.polyline(exp.route, {
+            color: hex,
+            weight: 4.5,
+            opacity: 0.88
+          });
+          line.bindTooltip(`[${exp.trip_id}] ${exp.title}（${exp.camp_type || ''}・${exp.category}）`, { sticky: true });
+          line.on('click', () => openDetailDrawer(exp.trip_id, false));
+          line.addTo(routesLayerGroup);
+        }
+      });
+
+      const showNotes = document.getElementById('toggle-fieldnotes-layer').checked;
+      if (showNotes && showNotePins) {
+        notesList.forEach(note => {
+          const cfg = getPinTypeConfig(note.note_type);
+          const m = L.marker([note.lat, note.lng], {
+            icon: createFieldNoteIcon(note.note_type),
+            zIndexOffset: 250
+          });
+
+          m.on('click', () => {
+            const sortedLogs = [...(note.logs || [])].sort((a, b) => (b.observed_date || '').localeCompare(a.observed_date || ''));
+            const logsHtml = sortedLogs.length > 0
+              ? sortedLogs.map(l => `
+                <div style="border-top:1px solid #e2e8f0;padding-top:5px;margin-top:5px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#64748b;margin-bottom:2px;">
+                    <span style="font-family:monospace;font-weight:700;color:#2f6651;">${l.trip_id || '汎用記録'}</span>
+                    <span>${l.observed_date || ''} / ${l.reliability || ''}</span>
+                  </div>
+                  <p style="margin:0;color:#334155;line-height:1.4;">${l.description}</p>
+                </div>
+              `).join('')
+              : `<p style="margin:4px 0 0;color:#94a3b8;font-size:11px;">記録はまだありません</p>`;
+
+            const editBtnHtml = !isPublicPreview
+              ? `<button onclick="openEditNoteModal('${note.note_id}')" style="margin-top:8px;width:100%;padding:5px 8px;background:#d97706;color:#ffffff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">編集・山行ログを追記</button>`
+              : '';
+
+            const popupHtml = `
+              <div style="font-family:'Noto Sans JP',sans-serif;font-size:12px;min-width:220px;max-width:290px;max-height:290px;overflow-y:auto;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                  <span style="font-weight:700;color:#1e293b;">${cfg.emoji} ${cfg.name}</span>
+                  <span style="font-size:10px;background:#f1f5f9;padding:1px 6px;border-radius:4px;font-weight:600;">${sortedLogs.length}件</span>
+                </div>
+                ${note.title ? `<div style="font-weight:700;color:#0f172a;margin-bottom:3px;">${note.title}</div>` : ''}
+                ${logsHtml}
+                ${editBtnHtml}
+              </div>
+            `;
+            m.bindPopup(popupHtml).openPopup();
+          });
+
+          m.addTo(fieldNotesLayerGroup);
+        });
+      }
+    }
+
+    function fitAllFeatures() {
+      const bounds = L.latLngBounds([]);
+      markersLayerGroup.eachLayer(l => { if (l.getLatLng) bounds.extend(l.getLatLng()); });
+      routesLayerGroup.eachLayer(l => { if (l.getBounds) bounds.extend(l.getBounds()); });
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.18), { maxZoom: 12 });
+      } else {
+        map.setView([36.55, 138.65], 7);
+      }
+    }
+
+    // =========================================================================
+    // 9. 山行詳細ドロワー制御
+    // =========================================================================
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      if (open) sb.classList.remove('-translate-x-full');
+      else sb.classList.add('-translate-x-full');
+    }
+
+    function openDetailDrawer(tripId, shouldZoom = true) {
+      const exp = expeditions.find(e => e.trip_id === tripId);
+      if (!exp) return;
+      currentDetailTripId = tripId;
+      const hex = getCategoryHex(exp.category);
+
+      document.getElementById('detail-badges').innerHTML = `
+        <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-twv-800 text-emerald-200 border border-twv-600">${exp.trip_id}</span>
+        <span class="text-xs font-bold px-2.5 py-0.5 rounded-md text-white" style="background:${hex};">${exp.category}</span>
+        <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900">${exp.camp_type || '個人山行'}</span>
+        <span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${exp.is_public ? 'bg-emerald-500/30 text-emerald-100 border border-emerald-400/40' : 'bg-amber-500/30 text-amber-100 border border-amber-400/40'}">
+          ${exp.is_public ? '一般公開可' : '部内限定'}
+        </span>
+      `;
+
+      document.getElementById('detail-title').textContent = exp.title;
+      document.getElementById('detail-meta-sub').innerHTML = `
+        <span>📅 ${exp.start_date} 〜 ${exp.end_date}（${exp.fiscal_year}年度）</span>
+        <span>•</span>
+        <span>⛰️ ${exp.area}</span>
+      `;
+
+      const canEdit = !isPublicPreview;
+      document.getElementById('detail-edit-btn').classList.toggle('hidden', !canEdit);
+      document.getElementById('detail-footer-edit-btn').classList.toggle('hidden', !canEdit);
+      document.getElementById('detail-add-pin-btn').classList.toggle('hidden', !canEdit);
+      document.getElementById('detail-doc-links').classList.toggle('hidden', isPublicPreview);
+
+      const planLink = document.getElementById('detail-plan-link');
+      const fbLink = document.getElementById('detail-fb-link');
+      if (exp.plan_doc_url) {
+        planLink.href = exp.plan_doc_url;
+        planLink.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        planLink.href = '#';
+        planLink.classList.add('opacity-40', 'pointer-events-none');
+      }
+      if (exp.fb_doc_url) {
+        fbLink.href = exp.fb_doc_url;
+        fbLink.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        fbLink.href = '#';
+        fbLink.classList.add('opacity-40', 'pointer-events-none');
+      }
+
+      document.getElementById('detail-area').textContent = exp.area;
+      document.getElementById('detail-dist').textContent = exp.distance_km ? `${exp.distance_km} km` : '-';
+      document.getElementById('detail-ascent').textContent = exp.ascent_m ? `+${exp.ascent_m} m` : '-';
+      document.getElementById('detail-descent').textContent = exp.descent_m ? `-${exp.descent_m} m` : '-';
+
+      const relatedNotes = fieldNotes.filter(n => {
+        if (!noteHasTrip(n, exp.trip_id)) return false;
+        const cfg = getPinTypeConfig(n.note_type);
+        if (isPublicPreview && cfg.hideInPublic) return false;
+        return true;
+      });
+      document.getElementById('detail-notes-count').textContent = relatedNotes.length;
+
+      const notesEl = document.getElementById('detail-fieldnotes');
+      if (relatedNotes.length === 0) {
+        notesEl.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 p-3 rounded-xl border border-slate-200">この山行の記録が登録された地点ピンはありません。</p>`;
+      } else {
+        notesEl.innerHTML = relatedNotes.map(n => {
+          const cfg = getPinTypeConfig(n.note_type);
+          const tripLogs = (n.logs || []).filter(l => l.trip_id === exp.trip_id);
+          const otherCount = (n.logs || []).length - tripLogs.length;
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 bg-white hover:border-twv-500 transition space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div onclick="focusNoteOnMap(${n.lat}, ${n.lng})" class="flex items-center gap-1.5 cursor-pointer flex-wrap">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded text-white" style="background:${cfg.bg};">${cfg.emoji} ${cfg.name}</span>
+                  ${n.title ? `<span class="text-xs font-bold text-slate-800">${n.title}</span>` : ''}
+                  ${otherCount > 0 ? `<span class="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">他山行${otherCount}件</span>` : ''}
+                </div>
+                ${canEdit ? `
+                  <button onclick="openEditNoteModal('${n.note_id}', '${exp.trip_id}')" class="text-[11px] text-amber-700 hover:underline font-bold flex items-center gap-0.5 shrink-0">
+                    <i data-lucide="pencil" class="w-3 h-3"></i>編集/追記
+                  </button>
+                ` : `
+                  <button onclick="focusNoteOnMap(${n.lat}, ${n.lng})" class="text-[10px] text-twv-700 hover:underline shrink-0">地図表示</button>
+                `}
+              </div>
+              ${tripLogs.map(l => `
+                <div onclick="focusNoteOnMap(${n.lat}, ${n.lng})" class="text-xs text-slate-700 leading-relaxed cursor-pointer border-l-2 border-emerald-400 pl-2">
+                  <span class="text-[10px] font-bold text-slate-500 mr-1.5">${l.observed_date || ''} [${l.reliability || '記録'}]</span>
+                  ${l.description}
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('detail-backdrop').classList.remove('hidden');
+      document.getElementById('detail-drawer').classList.remove('translate-x-full');
+      toggleSidebar(false);
+
+      if (shouldZoom) zoomToCurrentDetail();
+      lucide.createIcons();
+    }
+
+    function closeDetailDrawer() {
+      document.getElementById('detail-backdrop').classList.add('hidden');
+      document.getElementById('detail-drawer').classList.add('translate-x-full');
+    }
+
+    function zoomToCurrentDetail() {
+      const exp = expeditions.find(e => e.trip_id === currentDetailTripId);
+      if (!exp) return;
+      if (exp.route && exp.route.length > 1) {
+        map.fitBounds(L.latLngBounds(exp.route).pad(0.25), { maxZoom: 14 });
+      } else {
+        map.setView([exp.lat, exp.lng], 13);
+      }
+    }
+
+    function focusNoteOnMap(lat, lng) {
+      map.setView([lat, lng], 15);
+      showToast('該当の地点ピンへズームしました');
+    }
+
+    // =========================================================================
+    // 10. GPX客観情報自動解析
+    // =========================================================================
+    function calcDistanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function detectAreaFromCoords(lat, lng) {
+      const boundsList = Array.isArray(masterConfig.areaBounds) ? masterConfig.areaBounds : [];
+      for (const b of boundsList) {
+        if (
+          lat >= b.minLat && lat <= b.maxLat &&
+          lng >= b.minLng && lng <= b.maxLng
+        ) {
+          return b.area;
+        }
+      }
+      return 'その他山域';
+    }
+
+    function detectAreaForTrack(rawPoints, matchedWaypoints) {
+      // 1. 通過ピーク（peaks.geojson）の area 最頻値を最優先（その他山域は除外）
+      const counts = {};
+      (matchedWaypoints || []).forEach(wp => {
+        if (wp.area && wp.area !== 'その他山域') {
+          counts[wp.area] = (counts[wp.area] || 0) + 1;
+        }
+      });
+      const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (ranked.length > 0) return ranked[0][0];
+
+      // 2. 軌跡中間点から最寄りのピーク（20km圏内・その他山域以外）の area を採用
+      const midPt = rawPoints[Math.floor(rawPoints.length / 2)];
+      let nearestArea = null;
+      let nearestDist = 20000;
+      (peaksDatabase || []).forEach(wp => {
+        if (!wp.area || wp.area === 'その他山域') return;
+        const d = calcDistanceMeters(midPt.lat, midPt.lng, wp.lat, wp.lng);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestArea = wp.area;
+        }
+      });
+      if (nearestArea) return nearestArea;
+
+      // 3. master_config.json の areaBounds（矩形範囲）で判定し、該当なしのみその他山域
+      return detectAreaFromCoords(midPt.lat, midPt.lng);
+    }
+
+    function computeFiscalYear(dateStr) {
+      if (!dateStr) return new Date().getFullYear();
+      const [y, m] = dateStr.split('-').map(Number);
+      return m >= 4 ? y : y - 1;
+    }
+
+    function syncFiscalYearFromDate() {
+      const d = document.getElementById('form-start-date').value;
+      if (d) document.getElementById('form-fiscal-year').value = computeFiscalYear(d);
+    }
+
+    function formatJstClock(ms) {
+      if (!ms) return '';
+      const d = new Date(ms + 9 * 3600 * 1000);
+      return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    }
+
+    function matchWaypointsAlongTrack(rawPoints, gpxWpts) {
+      const candidates = [...peaksDatabase, ...(gpxWpts || [])];
+      const detected = [];
+      candidates.forEach(wp => {
+        let minDist = Infinity;
+        let bestIdx = -1;
+        for (let i = 0; i < rawPoints.length; i++) {
+          const d = calcDistanceMeters(rawPoints[i].lat, rawPoints[i].lng, wp.lat, wp.lng);
+          if (d < minDist) {
+            minDist = d;
+            bestIdx = i;
+          }
+        }
+        if (minDist <= 280 && bestIdx !== -1) {
+          if (!detected.some(x => x.name === wp.name)) {
+            detected.push({
+              name: wp.name,
+              lat: wp.lat,
+              lng: wp.lng,
+              area: wp.area || '',
+              trackIndex: bestIdx,
+              timeStr: formatJstClock(rawPoints[bestIdx].timeMs)
+            });
+          }
+        }
+      });
+      return detected.sort((a, b) => a.trackIndex - b.trackIndex);
+    }
+
+    function parseAndApplyGpx(xmlText, fileName) {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlText, 'application/xml');
+        if (doc.querySelector('parsererror')) {
+          showToast('GPX XMLの解析に失敗しました');
+          return;
+        }
+
+        let nodes = Array.from(doc.querySelectorAll('trkpt'));
+        if (nodes.length === 0) nodes = Array.from(doc.querySelectorAll('rtept'));
+        if (nodes.length < 2) {
+          showToast('GPX内に有効な軌跡データが見つかりません');
+          return;
+        }
+
+        const gpxWpts = Array.from(doc.querySelectorAll('wpt')).map(w => ({
+          name: w.querySelector('name')?.textContent?.trim() || '登録地点',
+          lat: parseFloat(w.getAttribute('lat')),
+          lng: parseFloat(w.getAttribute('lon'))
+        })).filter(w => !isNaN(w.lat) && !isNaN(w.lng));
+
+        const rawPoints = [];
+        const cumDist = [0];
+        let totalDistM = 0;
+        let ascentM = 0;
+        let descentM = 0;
+
+        nodes.forEach(n => {
+          const lat = parseFloat(n.getAttribute('lat'));
+          const lng = parseFloat(n.getAttribute('lon'));
+          if (isNaN(lat) || isNaN(lng)) return;
+
+          const eleText = n.querySelector('ele')?.textContent;
+          const ele = eleText ? parseFloat(eleText) : null;
+          const timeText = n.querySelector('time')?.textContent;
+          const timeMs = timeText ? Date.parse(timeText) : null;
+
+          if (rawPoints.length > 0) {
+            const prev = rawPoints[rawPoints.length - 1];
+            totalDistM += calcDistanceMeters(prev.lat, prev.lng, lat, lng);
+            cumDist.push(totalDistM);
+            if (ele !== null && prev.ele !== null) {
+              const diff = ele - prev.ele;
+              if (diff > 1.5) ascentM += diff;
+              if (diff < -1.5) descentM += Math.abs(diff);
+            }
+          }
+          rawPoints.push({ lat, lng, ele, timeMs });
+        });
+
+        const validTimes = rawPoints
+          .map(p => p.timeMs)
+          .filter(ms => typeof ms === 'number' && !isNaN(ms));
+        const firstMs = validTimes.length > 0 ? Math.min(...validTimes) : null;
+        const lastMs = validTimes.length > 0 ? Math.max(...validTimes) : null;
+        let durationStr = '-';
+        if (firstMs !== null) {
+          const startIso = new Date(firstMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
+          document.getElementById('form-start-date').value = startIso;
+          document.getElementById('form-fiscal-year').value = computeFiscalYear(startIso);
+          const tripInput = document.getElementById('form-trip-id');
+          if (/^twv\d{4}_$/.test(tripInput.value)) {
+            tripInput.value = `twv${computeFiscalYear(startIso)}_`;
+          }
+        }
+        if (lastMs !== null) {
+          const endIso = new Date(lastMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
+          document.getElementById('form-end-date').value = endIso;
+        }
+        if (firstMs !== null && lastMs !== null && lastMs > firstMs) {
+          const mins = Math.round((lastMs - firstMs) / 60000);
+          durationStr = `${Math.floor(mins / 60)}h${mins % 60}m`;
+        }
+
+        const matchedWaypoints = matchWaypointsAlongTrack(rawPoints, gpxWpts);
+        const detectedArea = detectAreaForTrack(rawPoints, matchedWaypoints);
+        const areaSel = document.getElementById('form-area');
+        if (masterConfig.areas.includes(detectedArea)) {
+          areaSel.value = detectedArea;
+        }
+
+        parsedGpxState = {
+          fileName,
+          rawPoints,
+          cumDist,
+          totalDistM,
+          distanceKm: Number((totalDistM / 1000).toFixed(1)),
+          ascentM: Math.round(ascentM),
+          descentM: Math.round(descentM),
+          durationStr,
+          matchedWaypoints,
+          processedRoute: []
+        };
+
+        document.getElementById('gpx-status-box').classList.remove('hidden');
+        document.getElementById('gpx-loaded-name').textContent = fileName;
+        document.getElementById('gpx-res-dist').textContent = `${parsedGpxState.distanceKm}km`;
+        document.getElementById('gpx-res-up').textContent = `+${parsedGpxState.ascentM}m`;
+        document.getElementById('gpx-res-down').textContent = `-${parsedGpxState.descentM}m`;
+        document.getElementById('gpx-res-time').textContent = durationStr;
+
+        const wpBox = document.getElementById('gpx-waypoints-detected');
+        if (matchedWaypoints.length > 0) {
+          const routeStr = matchedWaypoints.map(w => `${w.name}${w.timeStr ? `(${w.timeStr})` : ''}`).join(' → ');
+          document.getElementById('gpx-waypoints-text').textContent = routeStr;
+          wpBox.classList.remove('hidden');
+        } else {
+          wpBox.classList.add('hidden');
+        }
+
+        refreshGpxSimplification();
+        showToast(`GPX解析完了：${detectedArea} / 通過地点 ${matchedWaypoints.length}箇所検出`);
+      } catch (e) {
+        console.error(e);
+        showToast('GPX読み込み中にエラーが発生しました');
+      }
+    }
+
+    function handleGpxFileInput(e) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = ev => parseAndApplyGpx(ev.target.result, f.name);
+      reader.readAsText(f);
+    }
+
+    async function loadSampleKumotoriGpx() {
+      try {
+        const res = await fetch('./data/sample_kumotori.gpx', { cache: 'no-store' });
+        if (!res.ok) throw new Error('sample_kumotori.gpx not found');
+        const xml = await res.text();
+        parseAndApplyGpx(xml, 'sample_kumotori.gpx');
+      } catch (err) {
+        console.warn('サンプルGPXの読み込みに失敗しました:', err);
+        showToast('data/sample_kumotori.gpx が見つかりませんでした');
+      }
+    }
+
+    function clearGpxState() {
+      parsedGpxState = null;
+      previewLayerGroup.clearLayers();
+      document.getElementById('gpx-file-input').value = '';
+      document.getElementById('gpx-status-box').classList.add('hidden');
+    }
+
+    function refreshGpxSimplification() {
+      if (!parsedGpxState) return;
+      const trimStartPct = parseInt(document.getElementById('gpx-trim-start-slider').value, 10) || 0;
+      const trimEndPct = parseInt(document.getElementById('gpx-trim-end-slider').value, 10) || 0;
+
+      const { rawPoints, cumDist, totalDistM, matchedWaypoints } = parsedGpxState;
+      const trimStartM = totalDistM * (trimStartPct / 100);
+      const trimEndM = totalDistM * (trimEndPct / 100);
+
+      document.getElementById('gpx-trim-start-val').textContent = `${trimStartPct}% (${(trimStartM / 1000).toFixed(1)} km)`;
+      document.getElementById('gpx-trim-end-val').textContent = `${trimEndPct}% (${(trimEndM / 1000).toFixed(1)} km)`;
+
+      let startIdx = 0;
+      let endIdx = rawPoints.length - 1;
+
+      if (trimStartM > 0 && totalDistM > trimStartM + trimEndM + 100) {
+        while (startIdx < rawPoints.length - 2 && cumDist[startIdx] < trimStartM) startIdx++;
+      }
+      if (trimEndM > 0 && totalDistM > trimStartM + trimEndM + 100) {
+        while (endIdx > startIdx + 1 && (totalDistM - cumDist[endIdx]) < trimEndM) endIdx--;
+      }
+
+      const anchors = new Set([startIdx, endIdx]);
+      (matchedWaypoints || []).forEach(wp => {
+        if (wp.trackIndex >= startIdx && wp.trackIndex <= endIdx) anchors.add(wp.trackIndex);
+      });
+      const sortedAnchors = Array.from(anchors).sort((a, b) => a - b);
+
+      const step = Math.max(1, Math.ceil((endIdx - startIdx + 1) / 350));
+      const simplified = [];
+      for (let a = 0; a < sortedAnchors.length - 1; a++) {
+        for (let i = sortedAnchors[a]; i < sortedAnchors[a + 1]; i += step) {
+          simplified.push([rawPoints[i].lat, rawPoints[i].lng]);
+        }
+      }
+      const last = sortedAnchors[sortedAnchors.length - 1];
+      simplified.push([rawPoints[last].lat, rawPoints[last].lng]);
+
+      parsedGpxState.processedRoute = simplified;
+      document.getElementById('gpx-simplify-info').textContent =
+        `描画点数: ${simplified.length}点（通過地点${Math.max(0, sortedAnchors.length - 2)}箇所保持）`;
+
+      const center = simplified[Math.floor(simplified.length / 2)] || simplified[0];
+      if (center) {
+        document.getElementById('form-lat').value = center[0].toFixed(5);
+        document.getElementById('form-lng').value = center[1].toFixed(5);
+      }
+
+      previewLayerGroup.clearLayers();
+      const cat = document.getElementById('form-category').value;
+      const hex = getCategoryHex(cat);
+      L.polyline(simplified, { color: hex, weight: 5, dashArray: '6,6' }).addTo(previewLayerGroup);
+    }
+
+    // =========================================================================
+    // 11. 山行登録・編集・削除モーダル
+    // =========================================================================
+    function openAddExpeditionModal() {
+      syncMasterDrivenSelects();
+      document.getElementById('form-edit-trip-id').value = '';
+      document.getElementById('exp-modal-title').textContent = '新規山行記録の登録（GPX客観情報自動解析）';
+      document.getElementById('form-delete-exp-btn').classList.add('hidden');
+      document.getElementById('expedition-form').reset();
+
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('form-trip-id').value = `twv${computeFiscalYear(today)}_`;
+      document.getElementById('form-fiscal-year').value = computeFiscalYear(today);
+      document.getElementById('form-start-date').value = today;
+      document.getElementById('form-end-date').value = today;
+      document.getElementById('form-public').value = 'true';
+
+      clearGpxState();
+      document.getElementById('expedition-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function openEditExpeditionModal() {
+      const exp = expeditions.find(e => e.trip_id === currentDetailTripId);
+      if (!exp) return;
+
+      syncMasterDrivenSelects();
+      document.getElementById('form-edit-trip-id').value = exp.trip_id;
+      document.getElementById('exp-modal-title').textContent = `山行記録の編集 [${exp.trip_id}]`;
+      document.getElementById('form-delete-exp-btn').classList.remove('hidden');
+
+      document.getElementById('form-trip-id').value = exp.trip_id;
+      document.getElementById('form-fiscal-year').value = exp.fiscal_year;
+      document.getElementById('form-category').value = exp.category;
+      document.getElementById('form-camp-type').value = exp.camp_type || masterConfig.campTypes[0];
+      document.getElementById('form-title').value = exp.title;
+      document.getElementById('form-start-date').value = exp.start_date;
+      document.getElementById('form-end-date').value = exp.end_date;
+      document.getElementById('form-area').value = exp.area;
+      document.getElementById('form-public').value = exp.is_public ? 'true' : 'false';
+      document.getElementById('form-plan-url').value = exp.plan_doc_url || '';
+      document.getElementById('form-fb-url').value = exp.fb_doc_url || '';
+      document.getElementById('form-lat').value = exp.lat;
+      document.getElementById('form-lng').value = exp.lng;
+
+      clearGpxState();
+      closeDetailDrawer();
+      document.getElementById('expedition-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeExpeditionModal() {
+      document.getElementById('expedition-modal').classList.add('hidden');
+      previewLayerGroup.clearLayers();
+      cancelLocationPicking();
+    }
+
+    function handleSaveExpedition(e) {
+      e.preventDefault();
+      const editOldId = document.getElementById('form-edit-trip-id').value;
+      const tripId = document.getElementById('form-trip-id').value.trim();
+      const fiscalYear = Number(document.getElementById('form-fiscal-year').value);
+      const category = document.getElementById('form-category').value;
+      const campType = document.getElementById('form-camp-type').value;
+      const title = document.getElementById('form-title').value.trim();
+      const startDate = document.getElementById('form-start-date').value;
+      const endDate = document.getElementById('form-end-date').value;
+      const area = document.getElementById('form-area').value;
+      const isPublic = document.getElementById('form-public').value === 'true';
+      const planDocUrl = document.getElementById('form-plan-url').value.trim();
+      const fbDocUrl = document.getElementById('form-fb-url').value.trim();
+      const lat = parseFloat(document.getElementById('form-lat').value);
+      const lng = parseFloat(document.getElementById('form-lng').value);
+
+      const existingIdx = editOldId ? expeditions.findIndex(x => x.trip_id === editOldId) : -1;
+      const prevExp = existingIdx !== -1 ? expeditions[existingIdx] : null;
+
+      const recordObj = {
+        trip_id: tripId,
+        fiscal_year: fiscalYear,
+        category,
+        camp_type: campType,
+        title,
+        area,
+        start_date: startDate,
+        end_date: endDate,
+        distance_km: parsedGpxState ? parsedGpxState.distanceKm : (prevExp?.distance_km ?? null),
+        ascent_m: parsedGpxState ? parsedGpxState.ascentM : (prevExp?.ascent_m ?? null),
+        descent_m: parsedGpxState ? parsedGpxState.descentM : (prevExp?.descent_m ?? null),
+        lat,
+        lng,
+        is_public: isPublic,
+        plan_doc_url: planDocUrl,
+        fb_doc_url: fbDocUrl,
+        route: parsedGpxState ? parsedGpxState.processedRoute : (prevExp?.route ?? [])
+      };
+
+      if (existingIdx !== -1) {
+        expeditions[existingIdx] = recordObj;
+        if (editOldId !== tripId) {
+          fieldNotes.forEach(n => {
+            (n.logs || []).forEach(l => { if (l.trip_id === editOldId) l.trip_id = tripId; });
+          });
+        }
+      } else {
+        expeditions.unshift(recordObj);
+      }
+
+      selectedYears.add(fiscalYear);
+      selectedCategories.add(category);
+      selectedCampTypes.add(campType);
+
+      closeExpeditionModal();
+      rebuildFilterControls();
+      applyFilters();
+      openDetailDrawer(tripId, true);
+      showToast(existingIdx !== -1 ? `山行記録 [${tripId}] を更新しました` : `新規山行記録 [${tripId}] を登録しました`);
+    }
+
+    function renderNoteLogsEditor() {
+      const countEl = document.getElementById('note-logs-count');
+      const listEl = document.getElementById('note-logs-list');
+      countEl.textContent = editingNoteLogs.length;
+
+      if (editingNoteLogs.length === 0) {
+        listEl.innerHTML = `<p class="text-[11px] text-slate-400 bg-slate-50 p-2.5 rounded-lg border border-dashed border-slate-300 text-center">まだ山行の記録がありません。下のフォームから追加してください。</p>`;
+        return;
+      }
+
+      listEl.innerHTML = editingNoteLogs.map((l, idx) => `
+        <div class="p-2.5 bg-white border border-slate-200 rounded-lg space-y-1 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">${l.trip_id || '汎用記録'}</span>
+              <span class="text-[10px] text-slate-500">${l.observed_date || ''}</span>
+              <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-semibold">${l.reliability || ''}</span>
+            </div>
+            <button type="button" onclick="removeLogFromCurrentNote(${idx})" class="text-[10px] text-red-500 hover:underline font-semibold">削除</button>
+          </div>
+          <p class="text-slate-700 leading-relaxed">${l.description}</p>
+        </div>
+      `).join('');
+    }
+
+    function addLogToCurrentNote() {
+      const descEl = document.getElementById('note-description');
+      const desc = descEl.value.trim();
+      if (!desc) {
+        showToast('現地メモ・詳細状況を入力してください');
+        descEl.focus();
+        return;
+      }
+      editingNoteLogs.unshift({
+        trip_id: document.getElementById('note-trip-id').value,
+        observed_date: document.getElementById('note-observed-date').value,
+        reliability: document.getElementById('note-reliability').value,
+        description: desc
+      });
+      descEl.value = '';
+      renderNoteLogsEditor();
+      showToast('山行の記録をリストに追加しました（「変更を保存」で確定します）');
+    }
+
+    function removeLogFromCurrentNote(idx) {
+      editingNoteLogs.splice(idx, 1);
+      renderNoteLogsEditor();
+    }
+
+    function openAddNoteModal(lat, lng, defaultTripId = '') {
+      syncMasterDrivenSelects();
+      document.getElementById('note-edit-id').value = '';
+      document.getElementById('note-modal-title').textContent = '地点ピンの新規登録';
+      document.getElementById('note-delete-btn').classList.add('hidden');
+      document.getElementById('note-form').reset();
+
+      editingNoteLogs = [];
+      renderNoteLogsEditor();
+
+      document.getElementById('note-lat').value = lat;
+      document.getElementById('note-lng').value = lng;
+      document.getElementById('note-observed-date').value = new Date().toISOString().slice(0, 10);
+      populateNoteTripIdSelect(defaultTripId);
+
+      document.getElementById('note-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function openEditNoteModal(noteId, defaultTripId = '') {
+      const note = fieldNotes.find(n => n.note_id === noteId);
+      if (!note) return;
+
+      map.closePopup();
+      syncMasterDrivenSelects();
+      document.getElementById('note-edit-id').value = note.note_id;
+      document.getElementById('note-modal-title').textContent = '地点ピンの編集・山行ログ追記';
+      document.getElementById('note-delete-btn').classList.remove('hidden');
+
+      document.getElementById('note-title').value = note.title || '';
+      const cfg = getPinTypeConfig(note.note_type);
+      document.getElementById('note-type').value = cfg.name;
+      document.getElementById('note-lat').value = note.lat;
+      document.getElementById('note-lng').value = note.lng;
+      document.getElementById('note-observed-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('note-description').value = '';
+      populateNoteTripIdSelect(defaultTripId || currentDetailTripId || '');
+
+      editingNoteLogs = JSON.parse(JSON.stringify(note.logs || []));
+      renderNoteLogsEditor();
+
+      document.getElementById('note-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeNoteModal() {
+      document.getElementById('note-modal').classList.add('hidden');
+    }
+
+    function handleSaveFieldNote(e) {
+      e.preventDefault();
+      const pendingDesc = document.getElementById('note-description').value.trim();
+      if (pendingDesc) {
+        editingNoteLogs.unshift({
+          trip_id: document.getElementById('note-trip-id').value,
+          observed_date: document.getElementById('note-observed-date').value,
+          reliability: document.getElementById('note-reliability').value,
+          description: pendingDesc
+        });
+      }
+
+      const editId = document.getElementById('note-edit-id').value;
+      const noteObj = {
+        note_id: editId || ('fn_' + Date.now()),
+        title: document.getElementById('note-title').value.trim(),
+        note_type: document.getElementById('note-type').value,
+        lat: parseFloat(document.getElementById('note-lat').value),
+        lng: parseFloat(document.getElementById('note-lng').value),
+        logs: editingNoteLogs
+      };
+
+      if (editId) {
+        const idx = fieldNotes.findIndex(n => n.note_id === editId);
+        if (idx !== -1) fieldNotes[idx] = noteObj;
+      } else {
+        fieldNotes.unshift(noteObj);
+      }
+
+      document.getElementById('toggle-fieldnotes-layer').checked = true;
+      closeNoteModal();
+      applyFilters();
+      if (currentDetailTripId && noteHasTrip(noteObj, currentDetailTripId)) {
+        openDetailDrawer(currentDetailTripId, false);
+      }
+      showToast(editId ? '地点ピンと山行ログを更新しました' : '新しい地点ピンを地図に配置しました');
+    }
+
+    function handleDeleteExpedition() {
+      const editOldId = document.getElementById('form-edit-trip-id').value;
+      if (!editOldId) return;
+      expeditions = expeditions.filter(e => e.trip_id !== editOldId);
+      currentDetailTripId = null;
+      closeExpeditionModal();
+      rebuildFilterControls();
+      applyFilters();
+      showToast(`山行記録 [${editOldId}] を削除しました`);
+    }
+
+    // =========================================================================
+    // 12. 汎用地点ピンの任意プロット・編集・削除モーダル
+    // =========================================================================
+    function startPinPlotting() {
+      presetPinTripId = currentDetailTripId || '';
+      startLocationPicking('pin');
+    }
+
+    function startPinPlottingForTrip() {
+      presetPinTripId = currentDetailTripId || '';
+      closeDetailDrawer();
+      startLocationPicking('pin');
+    }
+
+    function startLocationPicking(mode) {
+      pickingTargetMode = mode;
+      if (mode === 'main') {
+        document.getElementById('expedition-modal').classList.add('hidden');
+      }
+      document.body.classList.add('picking-location');
+      document.getElementById('picking-banner-text').textContent =
+        mode === 'pin'
+          ? '地図上の任意の地点（水場・幕営地・分岐・駐車場・トイレ等）をクリックしてピンを打ってください'
+          : '地図上の山頂や登山口をクリックして代表座標を取得してください';
+      document.getElementById('picking-banner').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function cancelLocationPicking() {
+      pickingTargetMode = null;
+      document.body.classList.remove('picking-location');
+      document.getElementById('picking-banner').classList.add('hidden');
+    }
+
+    map.on('click', e => {
+      if (!pickingTargetMode) return;
+      const lat = Number(e.latlng.lat.toFixed(5));
+      const lng = Number(e.latlng.lng.toFixed(5));
+      const mode = pickingTargetMode;
+      cancelLocationPicking();
+
+      if (mode === 'main') {
+        document.getElementById('form-lat').value = lat;
+        document.getElementById('form-lng').value = lng;
+        document.getElementById('expedition-modal').classList.remove('hidden');
+        showToast(`代表座標を取得しました (${lat}, ${lng})`);
+      } else if (mode === 'pin') {
+        openAddNoteModal(lat, lng, presetPinTripId);
+      }
+    });
+
+    function populateNoteTripIdSelect(selectedId) {
+      const sel = document.getElementById('note-trip-id');
+      sel.innerHTML = `<option value="">(汎用地点・山行紐づけなし)</option>` +
+        expeditions.map(e => `<option value="${e.trip_id}" ${e.trip_id === selectedId ? 'selected' : ''}>${e.trip_id} (${e.title})</option>`).join('');
+    }
+
+    function handleDeleteFieldNote() {
+      const editId = document.getElementById('note-edit-id').value;
+      if (!editId) return;
+      fieldNotes = fieldNotes.filter(n => n.note_id !== editId);
+      closeNoteModal();
+      applyFilters();
+      if (currentDetailTripId) openDetailDrawer(currentDetailTripId, false);
+      showToast('地点ピンを削除しました');
+    }
+
+    // =========================================================================
+    // 13. GeoJSON エクスポート & インポート機能
+    // =========================================================================
+    function openExportModal() {
+      document.getElementById('export-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeExportModal() {
+      document.getElementById('export-modal').classList.add('hidden');
+    }
+    function openImportModal() {
+      document.getElementById('import-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeImportModal() {
+      document.getElementById('import-modal').classList.add('hidden');
+    }
+
+    function handleImportGeoJSON(e, targetType) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const json = JSON.parse(ev.target.result);
+          if (targetType === 'expeditions') {
+            const imported = parseExpeditionsFromGeoJSON(json);
+            imported.forEach(item => {
+              const idx = expeditions.findIndex(x => x.trip_id === item.trip_id);
+              if (idx !== -1) expeditions[idx] = item;
+              else expeditions.push(item);
+              selectedYears.add(item.fiscal_year);
+              selectedCategories.add(item.category);
+              selectedCampTypes.add(item.camp_type);
+            });
+            syncMasterFromLoadedData();
+            syncMasterDrivenSelects();
+            renderMapLegend();
+            rebuildFilterControls();
+            applyFilters();
+            fitAllFeatures();
+            showToast(`expeditions.geojson を読み込みました (${imported.length}件)`);
+          } else {
+            const imported = parseFieldNotesFromGeoJSON(json);
+            imported.forEach(item => {
+              const idx = fieldNotes.findIndex(x => x.note_id === item.note_id);
+              if (idx !== -1) fieldNotes[idx] = item;
+              else fieldNotes.push(item);
+            });
+            syncMasterFromLoadedData();
+            syncMasterDrivenSelects();
+            renderMapLegend();
+            applyFilters();
+            showToast(`field_notes.geojson を読み込みました (${imported.length}件)`);
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('GeoJSONの読み込みに失敗しました。ファイル形式を確認してください');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function triggerJsonDownload(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/geo+json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadExpeditionsGeoJSON() {
+      const fc = {
+        type: 'FeatureCollection',
+        features: expeditions.map(exp => {
+          const hasLine = exp.route && exp.route.length > 1;
+          return {
+            type: 'Feature',
+            geometry: hasLine
+              ? { type: 'LineString', coordinates: exp.route.map(pt => [pt[1], pt[0]]) }
+              : { type: 'Point', coordinates: [exp.lng, exp.lat] },
+            properties: {
+              trip_id: exp.trip_id,
+              fiscal_year: exp.fiscal_year,
+              category: exp.category,
+              camp_type: exp.camp_type || '個人山行',
+              title: exp.title,
+              area: exp.area,
+              start_date: exp.start_date,
+              end_date: exp.end_date,
+              distance_km: exp.distance_km,
+              ascent_m: exp.ascent_m,
+              descent_m: exp.descent_m,
+              lat: exp.lat,
+              lng: exp.lng,
+              is_public: exp.is_public,
+              plan_doc_url: exp.plan_doc_url,
+              fb_doc_url: exp.fb_doc_url
+            }
+          };
+        })
+      };
+      triggerJsonDownload(fc, 'expeditions.geojson');
+      showToast('expeditions.geojson をダウンロードしました');
+    }
+
+    function downloadFieldNotesGeoJSON() {
+      const fc = {
+        type: 'FeatureCollection',
+        features: fieldNotes.map(n => {
+          const latest = getLatestNoteLog(n);
+          return {
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: [n.lng, n.lat]
+            },
+            properties: {
+              note_id: n.note_id,
+              title: n.title || '',
+              note_type: n.note_type,
+              logs: n.logs || [],
+              trip_id: latest?.trip_id || '',
+              observed_date: latest?.observed_date || '',
+              reliability: latest?.reliability || '',
+              description: latest?.description || ''
+            }
+          };
+        })
+      };
+      triggerJsonDownload(fc, 'field_notes.geojson');
+      showToast('field_notes.geojson をダウンロードしました');
+    }
+
+    // =========================================================================
+    // 14. peaks.geojson ベースのズーム連動山頂ピン
+    // =========================================================================
+    async function loadPeaksGeoJson() {
+      try {
+        const res = await fetch('./data/peaks.geojson', { cache: 'no-store' });
+        if (!res.ok) throw new Error('peaks.geojson not found');
+        const geojson = await res.json();
+        if (geojson && Array.isArray(geojson.features)) {
+          peaksDatabase = geojson.features.map((f, idx) => {
+            const p = f.properties || {};
+            const coords = f.geometry?.coordinates || [0, 0];
+            const lng = Number(coords[0]);
+            const lat = Number(coords[1]);
+            const name = p.name || '名称不明';
+            return {
+              id: p.id || `peak_${idx}_${lat.toFixed(4)}_${lng.toFixed(4)}`,
+              name,
+              lng,
+              lat,
+              ele: p.ele !== undefined && p.ele !== null ? Number(p.ele) : null,
+              type: p.type || '山頂',
+              area: p.area || detectAreaFromCoords(lat, lng),
+              pref: p.pref || ''
+            };
+          }).filter(item => !isNaN(item.lat) && !isNaN(item.lng) && item.lat !== 0);
+        } else {
+          peaksDatabase = [];
+        }
+      } catch (err) {
+        console.warn('data/peaks.geojson の読み込みに失敗しました:', err);
+        peaksDatabase = [];
+      }
+    }
+
+    function createGsiPeakIcon(type) {
+      let bg = '#d97706';
+      let symbol = '▲';
+      if (type === '登山口' || type === '入山・下山') {
+        bg = '#059669';
+        symbol = 'P';
+      } else if (type === '山小屋') {
+        bg = '#dc2626';
+        symbol = '⌂';
+      } else if (type === '幕営地') {
+        bg = '#0284c7';
+        symbol = '△';
+      }
+      return L.divIcon({
+        className: '',
+        html: `<div style="width:20px;height:20px;border-radius:9999px;background:${bg};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;">${symbol}</div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+    }
+
+    function updateZoomPeaks() {
+      gsiPeaksLayerGroup.clearLayers();
+      const showPeaks = document.getElementById('toggle-gsi-peaks')?.checked;
+      if (!showPeaks || map.getZoom() < 11) return;
+
+      const bounds = map.getBounds().pad(0.1);
+      peaksDatabase.forEach(wp => {
+        if (!bounds.contains([wp.lat, wp.lng])) return;
+        const m = L.marker([wp.lat, wp.lng], { icon: createGsiPeakIcon(wp.type), zIndexOffset: -200 })
+          .bindTooltip(`${wp.name}${wp.ele ? ` (${wp.ele}m)` : ''}`, { direction: 'top' });
+
+        if (wp.type === '登山口' || wp.type === '入山・下山') {
+          m.on('click', () => {
+            if (isPublicPreview) return;
+            const existing = fieldNotes.find(n => calcDistanceMeters(n.lat, n.lng, wp.lat, wp.lng) < 100);
+            if (existing) {
+              openEditNoteModal(existing.note_id);
+            } else {
+              openAddNoteModal(wp.lat, wp.lng, currentDetailTripId || '');
+              document.getElementById('note-title').value = wp.name;
+              const cfg = getPinTypeConfig('駐車場・登山口');
+              document.getElementById('note-type').value = cfg.name;
+            }
+          });
+        }
+
+        m.addTo(gsiPeaksLayerGroup);
+      });
+    }
+
+    map.on('zoomend moveend', () => {
+      updateZoomPeaks();
+      renderMapFeatures(lastFilteredExp, lastFilteredNotes);
+    });
+
+    // =========================================================================
+    // 15. ユーティリティ & 起動時初期化
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      el.classList.remove('opacity-0');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add('opacity-0'), 3200);
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      document.addEventListener('click', e => {
+        const wrapper = document.getElementById('keyword-search-wrapper');
+        if (wrapper && !wrapper.contains(e.target)) {
+          hidePeakSuggestions();
+        }
+      });
+
+      const dz = document.getElementById('gpx-dropzone');
+      if (dz) {
+        ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
+        ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+        dz.addEventListener('drop', e => {
+          const f = e.dataTransfer?.files?.[0];
+          if (f) {
+            const reader = new FileReader();
+            reader.onload = ev => parseAndApplyGpx(ev.target.result, f.name);
+            reader.readAsText(f);
+          }
+        });
+      }
+
+      await loadMasterConfiguration();
+      await loadPeaksGeoJson();
+      await loadInitialGeoJsonData();
+      updateZoomPeaks();
+      updateAdminButtonIcon();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
   <!-- Google Fonts: Noto Sans JP & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
