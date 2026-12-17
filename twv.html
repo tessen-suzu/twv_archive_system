@@ -233,10 +233,10 @@
           <div id="category-filter-chips" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- 合宿・企画種別横断フィルタ（複数選択可・山行形態に応じた優先表示） -->
+        <!-- 企画種別横断フィルタ（複数選択可・山行形態に応じた優先表示） -->
         <div>
           <div class="flex items-center justify-between mb-1">
-            <span class="text-[11px] font-bold text-slate-600">合宿・企画種別（複数選択可）</span>
+            <span class="text-[11px] font-bold text-slate-600">企画種別（複数選択可）</span>
             <div class="flex items-center gap-2">
               <button type="button" id="toggle-other-camptypes-btn" onclick="toggleOtherCampTypes()" class="hidden text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium"></button>
               <button type="button" onclick="selectAllCampTypes()" class="text-[10px] text-twv-700 hover:underline font-medium">全種別選択</button>
@@ -423,7 +423,7 @@
           </div>
           <h2 class="text-lg sm:text-xl font-bold text-slate-800">マスター項目の追加・削除・並べ替え設定</h2>
           <p class="text-xs sm:text-sm text-slate-600 mt-1">
-            ここで変更した「入山地域」「山行形態」「合宿・企画種別」「地点ピン種別」は、即座にフィルタ検索・新規登録フォーム・凡例へ反映されます。
+            ここで変更した「入山地域」「山行形態」「企画種別」「地点ピン種別」は、即座にフィルタ検索・新規登録フォーム・凡例へ反映されます。
           </p>
         </div>
 
@@ -461,7 +461,7 @@
           </div>
           <div class="p-4 space-y-3 flex-1 flex flex-col">
             <form onsubmit="adminAddArea(event)" class="flex gap-2">
-              <input type="text" id="admin-new-area" required placeholder="新しい入山地域（例: 飯豊・朝日、奥多摩）" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <input type="text" id="admin-new-area" required placeholder="新しい入山地域" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
               </button>
@@ -470,19 +470,19 @@
           </div>
         </section>
 
-        <!-- 2. 合宿・企画種別マスター -->
+        <!-- 2. 企画種別マスター -->
         <section class="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
           <div class="px-5 py-3.5 bg-slate-800 text-white flex items-center justify-between">
             <div class="flex items-center gap-2">
               <i data-lucide="flag" class="w-4 h-4 text-amber-300"></i>
-              <h3 class="font-bold text-sm">2. 合宿・企画種別マスター</h3>
+              <h3 class="font-bold text-sm">2. 企画種別マスター</h3>
             </div>
             <span id="admin-count-camptypes" class="text-xs font-mono bg-slate-700 px-2 py-0.5 rounded">0件</span>
           </div>
           <div class="p-4 space-y-3 flex-1 flex flex-col">
             <form onsubmit="adminAddCampType(event)" class="space-y-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
               <div class="flex gap-2">
-                <input type="text" id="admin-new-camptype" required placeholder="新しい種別（例: 新歓、春山、夏合宿、秋藪、冬合宿、個人山行）" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <input type="text" id="admin-new-camptype" required placeholder="新しい種別" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
                 </button>
@@ -508,7 +508,7 @@
           <div class="p-4 space-y-3 flex-1 flex flex-col">
             <form onsubmit="adminAddCategory(event)" class="flex items-center gap-2">
               <input type="color" id="admin-new-cat-color" value="#0d9488" class="w-9 h-8 p-0 border border-slate-300 rounded-lg cursor-pointer shrink-0" title="ルート色を選択">
-              <input type="text" id="admin-new-cat-name" required placeholder="新しい山行形態（例: 縦走、藪漕ぎ、沢登り、雪山）" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <input type="text" id="admin-new-cat-name" required placeholder="新しい山行形態" class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
               </button>
@@ -536,7 +536,7 @@
               <div class="flex items-center justify-between">
                 <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
                   <input type="checkbox" id="admin-new-pin-mask" class="accent-indigo-600 rounded">
-                  <span>外部公開プレビュー時は非表示（幕営地・林道等の保護用）</span>
+                  <span>外部公開プレビュー時は非表示</span>
                 </label>
                 <button type="submit" class="bg-twv-700 hover:bg-twv-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i>追加
@@ -562,13 +562,13 @@
     </div>
   </div>
 
-  <!-- モーダル①：山行登録・編集（GPX客観情報自動解析） -->
+  <!-- モーダル①：山行登録・編集（GPX登録） -->
   <div id="expedition-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
       <div class="px-5 py-3.5 bg-twv-900 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
           <i data-lucide="route" class="w-5 h-5 text-emerald-300"></i>
-          <h3 id="exp-modal-title" class="font-bold text-sm sm:text-base">新規山行記録の登録（GPX客観情報自動解析）</h3>
+          <h3 id="exp-modal-title" class="font-bold text-sm sm:text-base">新規山行記録の登録</h3>
         </div>
         <button onclick="closeExpeditionModal()" class="text-twv-200 hover:text-white p-1 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -578,7 +578,7 @@
       <form id="expedition-form" onsubmit="handleSaveExpedition(event)" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
         <input type="hidden" id="form-edit-trip-id" value="">
 
-        <!-- GPXドラッグ＆ドロップ自動解析エリア -->
+        <!-- GPXドラッグ＆ドロップエリア -->
         <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <span class="text-xs font-bold text-twv-900 flex items-center gap-1.5">
@@ -595,10 +595,10 @@
             <input type="file" id="gpx-file-input" accept=".gpx,application/gpx+xml,text/xml" class="hidden" onchange="handleGpxFileInput(event)">
             <i data-lucide="upload-cloud" class="w-6 h-6 text-emerald-600 mx-auto mb-1"></i>
             <p class="text-xs font-semibold text-slate-700">クリックして .gpx を選択、またはここにドラッグ＆ドロップ</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">ヤマレコ／YAMAPのGPXから客観データ（ルート・通過ピーク・日時・入山地域）を自動入力します</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">ヤマレコ／YAMAPのGPXからデータ（ルート・通過ピーク・日時・入山地域）を自動入力します</p>
           </div>
 
-          <!-- 解析結果ステータス -->
+          <!-- 登録データステータス -->
           <div id="gpx-status-box" class="hidden bg-white rounded-lg p-3 border border-emerald-200 space-y-2 text-xs">
             <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
               <span id="gpx-loaded-name" class="font-bold text-emerald-800 truncate">route.gpx</span>
@@ -652,7 +652,7 @@
             <input type="text" id="form-trip-id" required placeholder="例: twv2025_47" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs">
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">年度（4月基準） <span class="text-red-500">*</span></label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">年度<span class="text-red-500">*</span></label>
             <input type="number" id="form-fiscal-year" required value="2026" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs">
           </div>
           <div>
@@ -667,7 +667,7 @@
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">山行名 <span class="text-red-500">*</span></label>
-          <input type="text" id="form-title" required placeholder="例: 新歓山行 雲取山（鴨沢ルート）" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs">
+          <input type="text" id="form-title" required placeholder="例: 新人合宿 雲取山" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs">
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -686,8 +686,8 @@
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">公開区分</label>
             <select id="form-public" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
-              <option value="true">一般公開可(新歓OK)</option>
-              <option value="false">現役部員限定</option>
+              <option value="true">一般公開可</option>
+              <option value="false">部員限定</option>
             </select>
           </div>
         </div>
@@ -753,7 +753,7 @@
           <div class="text-[11px] font-bold text-slate-500">地点の基本情報（全山行で共通）</div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">地点タイトル・名称 <span class="text-red-500">*</span></label>
-            <input type="text" id="note-title" required placeholder="例: 七ツ石小屋 水場、鴨沢駐車場" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+            <input type="text" id="note-title" required placeholder="例: 七ツ石小屋 水場、鴨沢バス停" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -1504,7 +1504,7 @@
       masterConfig.campTypes.push(val);
       input.value = '';
       persistAndSyncMasterConfig();
-      showToast(`合宿・企画種別「${val}」を追加しました`);
+      showToast(`企画種別「${val}」を追加しました`);
     }
 
     function toggleCampTypeCategory(campTypeName, catName) {
@@ -2435,7 +2435,7 @@
     }
 
     // =========================================================================
-    // 10. GPX客観情報自動解析
+    // 10. GPXデータ登録
     // =========================================================================
     function calcDistanceMeters(lat1, lng1, lat2, lng2) {
       const R = 6371000;
@@ -3249,7 +3249,7 @@
       } else if (type === '山小屋') {
         bg = '#dc2626';
         symbol = '⌂';
-      } else if (type === '幕営地') {
+      } else if (type === 'サイト地') {
         bg = '#0284c7';
         symbol = '△';
       }
@@ -3281,7 +3281,7 @@
             } else {
               openAddNoteModal(wp.lat, wp.lng, currentDetailTripId || '');
               document.getElementById('note-title').value = wp.name;
-              const cfg = getPinTypeConfig('駐車場・登山口');
+              const cfg = getPinTypeConfig('登山口');
               document.getElementById('note-type').value = cfg.name;
             }
           });
