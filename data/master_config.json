@@ -343,8 +343,7 @@
       "hideInPublic": false
     }
   ]
-}
-  ],
+},
   "categories": [
     { "name": "藪", "hex": "#059669" },
     { "name": "沢", "hex": "#0284c7" },
