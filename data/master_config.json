@@ -395,7 +395,6 @@
     { "name": "山小屋・避難小屋", "emoji": "🏠", "bg": "#ea580c", "hideInPublic": false },
     { "name": "その他・メモ", "emoji": "📌", "bg": "#475569", "hideInPublic": false }
   ]
-}
 
   "areas": [
      "北海道・大雪山",
@@ -467,4 +466,3 @@
     { "name": "山小屋・避難小屋", "emoji": "🏠", "bg": "#ea580c", "hideInPublic": false },
     { "name": "その他・メモ", "emoji": "📌", "bg": "#475569", "hideInPublic": false }
   ]
-}
