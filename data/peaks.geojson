@@ -1,0 +1,328 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.2886, 36.9522] },
+      "properties": { "id": "oze_hiuchigatake", "name": "燧ヶ岳（柴安嵓）", "ele": 2356, "type": "山頂", "area": "尾瀬", "pref": "福島" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.1731, 36.9033] },
+      "properties": { "id": "oze_shibutsusan", "name": "至仏山", "ele": 2228, "type": "山頂", "area": "尾瀬", "pref": "群馬" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.3547, 37.0472] },
+      "properties": { "id": "oze_aizukomagatake", "name": "会津駒ヶ岳", "ele": 2133, "type": "山頂", "area": "尾瀬", "pref": "福島" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.6197, 36.5747] },
+      "properties": { "id": "kita_tateyama_oyama", "name": "立山（雄山）", "ele": 3003, "type": "山頂", "area": "北アルプス", "pref": "富山" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.6172, 36.6233] },
+      "properties": { "id": "kita_tsurugidake", "name": "剱岳", "ele": 2999, "type": "山頂", "area": "北アルプス", "pref": "富山" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.5269, 36.5711] },
+      "properties": { "id": "kita_dainichidake", "name": "大日岳", "ele": 2501, "type": "山頂", "area": "北アルプス", "pref": "富山" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.7128, 36.4067] },
+      "properties": { "id": "kita_tsubakurodake", "name": "燕岳", "ele": 2763, "type": "山頂", "area": "北アルプス", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.6844, 36.3653] },
+      "properties": { "id": "kita_otenshodake", "name": "大天井岳", "ele": 2922, "type": "山頂", "area": "北アルプス", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.7275, 36.3256] },
+      "properties": { "id": "kita_jonendake", "name": "常念岳", "ele": 2857, "type": "山頂", "area": "北アルプス", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.7219, 36.2869] },
+      "properties": { "id": "kita_chogatake", "name": "蝶ヶ岳", "ele": 2677, "type": "山頂", "area": "北アルプス", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.6476, 36.3419] },
+      "properties": { "id": "kita_yarigatake", "name": "槍ヶ岳", "ele": 3180, "type": "山頂", "area": "北アルプス", "pref": "長野・岐阜" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.6481, 36.2892] },
+      "properties": { "id": "kita_okuhotaka", "name": "奥穂高岳", "ele": 3190, "type": "山頂", "area": "北アルプス", "pref": "長野・岐阜" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.7586, 36.7583] },
+      "properties": { "id": "kita_shiroumadake", "name": "白馬岳", "ele": 2932, "type": "山頂", "area": "北アルプス", "pref": "長野・富山" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.7469, 36.6244] },
+      "properties": { "id": "kita_kashimayari", "name": "鹿島槍ヶ岳", "ele": 2889, "type": "山頂", "area": "北アルプス", "pref": "長野・富山" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.5444, 36.4692] },
+      "properties": { "id": "kita_yakushidake", "name": "薬師岳", "ele": 2926, "type": "山頂", "area": "北アルプス", "pref": "富山" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.5400, 36.3925] },
+      "properties": { "id": "kita_kurobegoro", "name": "黒部五郎岳", "ele": 2840, "type": "山頂", "area": "北アルプス", "pref": "富山・岐阜" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.6053, 36.4036] },
+      "properties": { "id": "kita_washibadake", "name": "鷲羽岳", "ele": 2924, "type": "山頂", "area": "北アルプス", "pref": "長野・富山" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.5503, 36.3153] },
+      "properties": { "id": "kita_kasagatake", "name": "笠ヶ岳", "ele": 2898, "type": "山頂", "area": "北アルプス", "pref": "岐阜" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [137.7311, 36.8264] },
+      "properties": { "id": "kita_asahidake", "name": "朝日岳", "ele": 2418, "type": "山頂", "area": "北アルプス", "pref": "富山・新潟" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.2389, 35.6744] },
+      "properties": { "id": "minami_kitadake", "name": "北岳", "ele": 3193, "type": "山頂", "area": "南アルプス", "pref": "山梨" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.2283, 35.6461] },
+      "properties": { "id": "minami_ainodake", "name": "間ノ岳", "ele": 3190, "type": "山頂", "area": "南アルプス", "pref": "山梨・静岡" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.2375, 35.6222] },
+      "properties": { "id": "minami_notoridake", "name": "農鳥岳", "ele": 3026, "type": "山頂", "area": "南アルプス", "pref": "山梨・静岡" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.1836, 35.7200] },
+      "properties": { "id": "minami_senjogatake", "name": "仙丈ヶ岳", "ele": 3033, "type": "山頂", "area": "南アルプス", "pref": "山梨・長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.2367, 35.7578] },
+      "properties": { "id": "minami_kaikomagatake", "name": "甲斐駒ヶ岳", "ele": 2967, "type": "山頂", "area": "南アルプス", "pref": "山梨・長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.3033, 35.7022] },
+      "properties": { "id": "minami_kannondake", "name": "鳳凰山（観音岳）", "ele": 2840, "type": "山頂", "area": "南アルプス", "pref": "山梨" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.1572, 35.4611] },
+      "properties": { "id": "minami_akaishidake", "name": "赤石岳", "ele": 3120, "type": "山頂", "area": "南アルプス", "pref": "長野・静岡" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.1819, 35.5008] },
+      "properties": { "id": "minami_warusawadake", "name": "悪沢岳（荒川東岳）", "ele": 3141, "type": "山頂", "area": "南アルプス", "pref": "静岡" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.1394, 35.4225] },
+      "properties": { "id": "minami_hijiridake", "name": "聖岳", "ele": 3013, "type": "山頂", "area": "南アルプス", "pref": "長野・静岡" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.3700, 35.9708] },
+      "properties": { "id": "yatsugatake_akadake", "name": "赤岳", "ele": 2899, "type": "山頂", "area": "八ヶ岳", "pref": "長野・山梨" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.3703, 35.9869] },
+      "properties": { "id": "yatsugatake_yokodake", "name": "横岳", "ele": 2829, "type": "山頂", "area": "八ヶ岳", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.3706, 35.9989] },
+      "properties": { "id": "yatsugatake_iodake", "name": "硫黄岳", "ele": 2760, "type": "山頂", "area": "八ヶ岳", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.3536, 35.9700] },
+      "properties": { "id": "yatsugatake_amidadake", "name": "阿弥陀岳", "ele": 2805, "type": "山頂", "area": "八ヶ岳", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.3711, 35.9506] },
+      "properties": { "id": "yatsugatake_gongendake", "name": "権現岳", "ele": 2715, "type": "山頂", "area": "八ヶ岳", "pref": "山梨・長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.3558, 36.0189] },
+      "properties": { "id": "yatsugatake_tengudake", "name": "天狗岳（東天狗）", "ele": 2640, "type": "山頂", "area": "八ヶ岳", "pref": "長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.2950, 36.1036] },
+      "properties": { "id": "yatsugatake_tateshinayama", "name": "蓼科山", "ele": 2531, "type": "山頂", "area": "八ヶ岳", "pref": "長野" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.9300, 36.8372] },
+      "properties": { "id": "tanigawa_tomanomimi", "name": "谷川岳（トマの耳）", "ele": 1963, "type": "山頂", "area": "谷川", "pref": "群馬・新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.9383, 36.8542] },
+      "properties": { "id": "tanigawa_ichinokuradake", "name": "一ノ倉岳", "ele": 1974, "type": "山頂", "area": "谷川", "pref": "群馬・新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.9336, 36.8639] },
+      "properties": { "id": "tanigawa_shigekuradake", "name": "茂倉岳", "ele": 1978, "type": "山頂", "area": "谷川", "pref": "群馬・新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.9669, 36.9125] },
+      "properties": { "id": "tanigawa_asahidake", "name": "朝日岳", "ele": 1945, "type": "山頂", "area": "谷川", "pref": "群馬・新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.8567, 36.8056] },
+      "properties": { "id": "tanigawa_sennokurayama", "name": "仙ノ倉山", "ele": 2026, "type": "山頂", "area": "谷川", "pref": "群馬・新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.8314, 36.8042] },
+      "properties": { "id": "tanigawa_tairappyoyama", "name": "平標山", "ele": 1984, "type": "山頂", "area": "谷川", "pref": "群馬・新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.9647, 36.9794] },
+      "properties": { "id": "tanigawa_makihata", "name": "巻機山", "ele": 1967, "type": "山頂", "area": "谷川", "pref": "群馬・新潟" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.9438, 35.8555] },
+      "properties": { "id": "okuchichibu_kumotori", "name": "雲取山", "ele": 2017, "type": "山頂", "area": "奥秩父", "pref": "東京・埼玉・山梨" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.8878, 35.8583] },
+      "properties": { "id": "okuchichibu_hiryu", "name": "飛龍山", "ele": 2077, "type": "山頂", "area": "奥秩父", "pref": "山梨・埼玉" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.8022, 35.8647] },
+      "properties": { "id": "okuchichibu_kasatoriyama", "name": "笠取山", "ele": 1953, "type": "山頂", "area": "奥秩父", "pref": "山梨・埼玉" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.7289, 35.9089] },
+      "properties": { "id": "okuchichibu_kobushigatake", "name": "甲武信ヶ岳", "ele": 2475, "type": "山頂", "area": "奥秩父", "pref": "山梨・埼玉・長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.6253, 35.8714] },
+      "properties": { "id": "okuchichibu_kinpusan", "name": "金峰山", "ele": 2599, "type": "山頂", "area": "奥秩父", "pref": "山梨・長野" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.5919, 35.8933] },
+      "properties": { "id": "okuchichibu_mizugakiyama", "name": "瑞牆山", "ele": 2230, "type": "山頂", "area": "奥秩父", "pref": "山梨" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [138.8453, 35.7486] },
+      "properties": { "id": "okuchichibu_daibosatsu", "name": "大菩薩嶺", "ele": 2057, "type": "山頂", "area": "奥秩父", "pref": "山梨" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.1631, 35.4561] },
+      "properties": { "id": "tanzawa_tounodake", "name": "塔ノ岳", "ele": 1491, "type": "山頂", "area": "丹沢", "pref": "神奈川" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.1628, 35.4744] },
+      "properties": { "id": "tanzawa_tanzawasan", "name": "丹沢山", "ele": 1567, "type": "山頂", "area": "丹沢", "pref": "神奈川" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.1375, 35.4858] },
+      "properties": { "id": "tanzawa_hirugatake", "name": "蛭ヶ岳", "ele": 1673, "type": "山頂", "area": "丹沢", "pref": "神奈川" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.1422, 35.4439] },
+      "properties": { "id": "tanzawa_nabewariyama", "name": "鍋割山", "ele": 1272, "type": "山頂", "area": "丹沢", "pref": "神奈川" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.2314, 35.4408] },
+      "properties": { "id": "tanzawa_oyama", "name": "大山", "ele": 1252, "type": "山頂", "area": "丹沢", "pref": "神奈川" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.7081, 37.8544] },
+      "properties": { "id": "iide_iidesan", "name": "飯豊山", "ele": 2105, "type": "山頂", "area": "東北・飯豊朝日", "pref": "福島・新潟・山形" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.6719, 37.8689] },
+      "properties": { "id": "iide_dainichidake", "name": "大日岳", "ele": 2128, "type": "山頂", "area": "東北・飯豊朝日", "pref": "新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.9219, 38.2606] },
+      "properties": { "id": "asahi_ooasahidake", "name": "大朝日岳", "ele": 1871, "type": "山頂", "area": "東北・飯豊朝日", "pref": "山形・新潟" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [140.4408, 38.1442] },
+      "properties": { "id": "tohoku_zao", "name": "蔵王山（熊野岳）", "ele": 1841, "type": "山頂", "area": "東北・飯豊朝日", "pref": "山形・宮城" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [140.0725, 37.6011] },
+      "properties": { "id": "tohoku_bandaisan", "name": "磐梯山", "ele": 1816, "type": "山頂", "area": "東北・飯豊朝日", "pref": "福島" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [140.2867, 37.6214] },
+      "properties": { "id": "tohoku_adatara", "name": "安達太良山", "ele": 1700, "type": "山頂", "area": "東北・飯豊朝日", "pref": "福島" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [140.0489, 39.0994] },
+      "properties": { "id": "tohoku_chokaisan", "name": "鳥海山", "ele": 2236, "type": "山頂", "area": "東北・飯豊朝日", "pref": "山形・秋田" }
+    },
+
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [142.9275, 43.6711] },
+      "properties": { "id": "daisetsuzan_akadake", "name": "赤岳", "ele": 2078, "type": "山頂", "area": "その他山域", "pref": "北海道" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [139.9631, 37.1258] },
+      "properties": { "id": "nasu_asahidake", "name": "朝日岳", "ele": 1896, "type": "山頂", "area": "その他山域", "pref": "栃木" }
+    }
+  ]
+}
