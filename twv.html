@@ -2358,7 +2358,7 @@
           .join('');
         mapAreaZoomSel.innerHTML = `
           <option value="">地域を表示...</option>
-          <option value="__default__">標準表示（近畿・中部〜南東北）</option>
+          <option value="__default__">標準表示</option>
           <optgroup label="入山地域へズーム">${areaOptions}</optgroup>
         `;
         mapAreaZoomSel.value = '';
@@ -4575,7 +4575,7 @@
       if (!areaName) return;
       if (areaName === '__default__') {
         resetToDefaultMapView();
-        showToast('標準範囲（近畿・中部〜南東北）を表示しました');
+        showToast('標準範囲を表示しました');
         return;
       }
 
