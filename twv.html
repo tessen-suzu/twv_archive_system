@@ -159,9 +159,10 @@
           <span class="hidden sm:inline">GeoJSON読込</span>
         </button>
 
-        <button onclick="openExportModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition" title="GitHub更新用のGeoJSONを書き出す">
+        <button id="btn-open-export" onclick="openExportModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition" title="GitHub更新用の年度別GeoJSON・マニフェストを書き出す">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
           <span>GeoJSON出力</span>
+          <span id="dirty-export-badge" class="hidden ml-0.5 bg-amber-400 text-slate-950 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full leading-tight">0</span>
         </button>
       </div>
     </div>
@@ -830,38 +831,59 @@
     </div>
   </div>
 
-  <!-- モーダル③：GeoJSONエクスポート（GitHub更新用） -->
+  <!-- モーダル③：年度別GeoJSONエクスポート（GitHub更新用） -->
   <div id="export-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
-      <div class="px-5 py-4 bg-twv-900 text-white flex items-center justify-between">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-twv-900 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
           <i data-lucide="git-branch" class="w-5 h-5 text-emerald-300"></i>
-          <h3 class="font-bold text-base">GeoJSONデータの書き出し（GitHub更新用）</h3>
+          <h3 class="font-bold text-base">年度別GeoJSON・マニフェスト書き出し（GitHub更新用）</h3>
         </div>
         <button onclick="closeExportModal()" class="text-twv-200 hover:text-white p-1 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700">
         <p class="leading-relaxed">
-          現在アプリに登録・編集されているデータを、GitHub Pages 本番環境用の標準 GeoJSON 形式でダウンロードします。
+          山行記録は年度ごとのファイル（<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-[11px]">data/expeditions/YYYY.geojson</code>）と目次ファイル（<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-[11px]">data/expeditions_manifest.json</code>）に分けて管理されます。変更があった年度のみ出力・上書きしてください。
         </p>
-        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2 text-xs">
-          <div class="font-bold text-slate-800">本番反映手順:</div>
-          <ol class="list-decimal list-inside space-y-1 text-slate-600">
-            <li>下の2つのボタンから <code class="bg-white px-1.5 py-0.5 rounded border font-mono">expeditions.geojson</code> と <code class="bg-white px-1.5 py-0.5 rounded border font-mono">field_notes.geojson</code> を保存します。</li>
-            <li>GitHub リポジトリの <code class="bg-white px-1.5 py-0.5 rounded border font-mono">data/</code> フォルダへ上書きアップロード（コミット）すると全端末に反映されます。</li>
-          </ol>
+
+        <!-- 変更ありファイル一括エリア（JSで動的描画） -->
+        <div id="export-dirty-section" class="space-y-2.5"></div>
+
+        <!-- 個別ダウンロード一覧（JSで動的描画） -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-slate-700 flex items-center justify-between">
+            <span>年度別山行ファイル（読込済み年度）</span>
+            <span class="text-[10px] font-normal text-slate-400">コンパクトJSON・座標5桁丸め出力</span>
+          </div>
+          <div id="export-years-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-          <button onclick="downloadExpeditionsGeoJSON()" class="px-4 py-3 bg-twv-700 hover:bg-twv-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition">
-            <i data-lucide="file-down" class="w-4 h-4"></i>
-            expeditions.geojson を保存
-          </button>
-          <button onclick="downloadFieldNotesGeoJSON()" class="px-4 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition">
-            <i data-lucide="file-down" class="w-4 h-4"></i>
-            field_notes.geojson を保存
-          </button>
+
+        <!-- 目次・地点ピン -->
+        <div class="space-y-2 pt-1 border-t border-slate-200">
+          <div class="text-xs font-bold text-slate-700">目次ファイル・地点ピン</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button onclick="downloadExpeditionsManifest()" class="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition">
+              <i data-lucide="list-tree" class="w-4 h-4"></i>
+              <span>expeditions_manifest.json</span>
+              <span id="export-manifest-dirty-tag" class="hidden bg-amber-300 text-slate-950 text-[10px] px-1.5 rounded-full">要更新</span>
+            </button>
+            <button onclick="downloadFieldNotesGeoJSON()" class="px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition">
+              <i data-lucide="map-pin" class="w-4 h-4"></i>
+              <span>field_notes.geojson</span>
+              <span id="export-notes-dirty-tag" class="hidden bg-amber-300 text-slate-950 text-[10px] px-1.5 rounded-full">要更新</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+          <div class="font-bold text-slate-800">GitHub 配置先対応表:</div>
+          <ul class="list-disc list-inside space-y-0.5 text-slate-600 font-mono text-[11px]">
+            <li>YYYY.geojson → data/expeditions/YYYY.geojson</li>
+            <li>expeditions_manifest.json → data/expeditions_manifest.json</li>
+            <li>field_notes.geojson → data/field_notes.geojson</li>
+          </ul>
         </div>
       </div>
     </div>
@@ -880,11 +902,11 @@
         </button>
       </div>
       <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
-        <p class="leading-relaxed">手元に保存してある <code class="font-mono bg-slate-100 px-1 rounded">expeditions.geojson</code> または <code class="font-mono bg-slate-100 px-1 rounded">field_notes.geojson</code> を読み込み、現在の画面データに統合します。</p>
+        <p class="leading-relaxed">手元に保存してある年度別ファイル（<code class="font-mono bg-slate-100 px-1 rounded">2026.geojson</code> 等・複数選択可）、旧 <code class="font-mono bg-slate-100 px-1 rounded">expeditions.geojson</code>、または <code class="font-mono bg-slate-100 px-1 rounded">field_notes.geojson</code> を読み込み、現在の画面データに統合します。</p>
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">山行マスター (expeditions.geojson)</label>
-            <input type="file" accept=".geojson,.json" onchange="handleImportGeoJSON(event, 'expeditions')" class="w-full text-xs border border-slate-300 rounded-lg p-2 bg-slate-50">
+            <label class="block text-xs font-bold text-slate-700 mb-1">山行データ (YYYY.geojson / expeditions.geojson・複数選択可)</label>
+            <input type="file" accept=".geojson,.json" multiple onchange="handleImportGeoJSON(event, 'expeditions')" class="w-full text-xs border border-slate-300 rounded-lg p-2 bg-slate-50">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">地点ピンデータ (field_notes.geojson)</label>
@@ -1021,14 +1043,35 @@
     }
 
     // =========================================================================
-    // 2. アプリケーション状態管理（2段階モード切替）
+    // 2. アプリケーション状態管理＆同期設定（将来の GAS中継→GitHub保存 を見据えた構成）
     // =========================================================================
     const ADMIN_SESSION_KEY = 'twv_admin_unlocked_v1';
     const ADMIN_PASSCODE = 'twv-admin';
+    const RECORD_PAGE_SIZE = 80;
+    const DEFAULT_INITIAL_YEAR_COUNT = 2;
+
+    /**
+     * 将来の 3-A-②（GAS中継 ＋ GitHub保存）接続用リザーブ設定
+     * - mode: 'manual'（手動ダウンロード出力） / 将来 'gas-github' を追加可能
+     * - buildSyncPayload() が生成する { files: [{ path, content, year?, base_updated_at? }] } を
+     *   そのまま GAS Web アプリの doPost() へ送信する契約を想定。
+     */
+    const SYNC_CONFIG = {
+      mode: 'manual',
+      gasEndpointUrl: ''
+    };
 
     let expeditions = [];
     let fieldNotes = [];
     let peaksDatabase = [];
+    let expeditionsManifest = null;
+    let loadedYears = new Set();
+    let loadingYears = new Set();
+    let dirtyYears = new Set();
+    let manifestDirty = false;
+    let fieldNotesDirty = false;
+    let masterConfigDirty = false;
+
     let appMode = 'main';
     let isAdminUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
     let isPublicPreview = false;
@@ -1041,6 +1084,8 @@
     let currentDetailTripId = null;
     let lastFilteredExp = [];
     let lastFilteredNotes = [];
+    let displayedRecordLimit = RECORD_PAGE_SIZE;
+    let keywordDebounceTimer = null;
 
     let parsedGpxState = null;
     let pickingTargetMode = null;
@@ -1048,7 +1093,7 @@
     let editingNoteLogs = [];
 
     // =========================================================================
-    // 3. Leaflet 地図・国土地理院タイル初期化
+    // 3. Leaflet 地図・国土地理院タイル初期化（preferCanvas による大量ルート高速描画）
     // =========================================================================
     const gsiStd = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
       attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院（標準地図）</a>',
@@ -1067,7 +1112,8 @@
       center: [36.55, 138.65],
       zoom: 7,
       layers: [gsiStd],
-      zoomControl: false
+      zoomControl: false,
+      preferCanvas: true
     });
 
     L.control.zoom({ position: 'topright' }).addTo(map);
@@ -1155,6 +1201,7 @@
     }
 
     function persistAndSyncMasterConfig() {
+      masterConfigDirty = true;
       try {
         localStorage.setItem(MASTER_STORAGE_KEY, JSON.stringify(masterConfig));
       } catch (_) {}
@@ -1632,31 +1679,157 @@
     }
 
     // =========================================================================
-    // 7. 外部GeoJSON読込（data/expeditions.geojson・data/field_notes.geojson）
+    // 7. 外部GeoJSON読込（年度別分割 data/expeditions/YYYY.geojson ＋ マニフェスト）
     // =========================================================================
-    async function loadInitialGeoJsonData() {
+    function getAllKnownYears() {
+      const yearSet = new Set(expeditions.map(e => Number(e.fiscal_year)).filter(Boolean));
+      if (expeditionsManifest && Array.isArray(expeditionsManifest.years)) {
+        expeditionsManifest.years.forEach(item => {
+          if (item && item.year) yearSet.add(Number(item.year));
+        });
+      }
+      loadedYears.forEach(y => yearSet.add(Number(y)));
+      return Array.from(yearSet).sort((a, b) => b - a);
+    }
+
+    function getManifestYearEntry(year) {
+      if (!expeditionsManifest || !Array.isArray(expeditionsManifest.years)) return null;
+      return expeditionsManifest.years.find(item => Number(item.year) === Number(year)) || null;
+    }
+
+    function updateDirtyExportBadge() {
+      const badge = document.getElementById('dirty-export-badge');
+      if (!badge) return;
+      const dirtyCount = dirtyYears.size + (manifestDirty ? 1 : 0) + (fieldNotesDirty ? 1 : 0);
+      if (dirtyCount > 0) {
+        badge.textContent = String(dirtyCount);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function updateDataSourceBadge() {
       const badge = document.getElementById('data-source-badge');
-      let loadedExp = false;
+      if (!badge) return;
+      const knownYears = getAllKnownYears();
+      if (expeditionsManifest) {
+        const totalKnownCount = knownYears.reduce((sum, y) => {
+          if (loadedYears.has(y)) {
+            return sum + expeditions.filter(e => Number(e.fiscal_year) === y).length;
+          }
+          const entry = getManifestYearEntry(y);
+          return sum + (entry ? Number(entry.count || 0) : 0);
+        }, 0);
+        badge.textContent = `年度別 (${loadedYears.size}/${knownYears.length}年度・読込${expeditions.length}/${Math.max(totalKnownCount, expeditions.length)}件)`;
+      } else if (expeditions.length > 0) {
+        badge.textContent = `単一GeoJSON (${expeditions.length}件・年度分割出力可)`;
+      } else {
+        badge.textContent = 'データ未読込';
+      }
+      badge.classList.remove('hidden');
+      updateDirtyExportBadge();
+    }
+
+    async function loadYearsData(yearsToLoad) {
+      if (!expeditionsManifest || !Array.isArray(expeditionsManifest.years)) return;
+      const targets = Array.from(new Set(yearsToLoad.map(Number)))
+        .filter(y => y && !loadedYears.has(y) && !loadingYears.has(y));
+      if (targets.length === 0) return;
+
+      const latestYear = Number(expeditionsManifest.years[0]?.year || 0);
+      targets.forEach(y => loadingYears.add(y));
+      rebuildFilterControls();
+
+      await Promise.all(targets.map(async year => {
+        const entry = getManifestYearEntry(year);
+        if (!entry || !entry.file) {
+          loadedYears.add(year);
+          loadingYears.delete(year);
+          return;
+        }
+        try {
+          const ver = entry.updated_at || expeditionsManifest.updated_at || '';
+          const vParam = ver ? `?v=${encodeURIComponent(ver)}` : '';
+          const cacheMode = (year === latestYear) ? 'no-store' : 'default';
+          const res = await fetch(`./data/${entry.file}${vParam}`, { cache: cacheMode });
+          if (res.ok) {
+            const json = await res.json();
+            const parsed = parseExpeditionsFromGeoJSON(json);
+            const existingMap = new Map(expeditions.map((e, idx) => [e.trip_id, idx]));
+            parsed.forEach(item => {
+              if (!existingMap.has(item.trip_id)) {
+                expeditions.push(item);
+                existingMap.set(item.trip_id, expeditions.length - 1);
+              }
+            });
+          }
+          loadedYears.add(year);
+        } catch (err) {
+          console.warn(`${year}年度GeoJSONの読み込みに失敗しました:`, err);
+          showToast(`${year}年度データの読み込みに失敗しました`);
+        } finally {
+          loadingYears.delete(year);
+        }
+      }));
+
+      updateDataSourceBadge();
+    }
+
+    async function loadInitialGeoJsonData() {
+      let loadedAny = false;
 
       try {
-        const [expRes, noteRes] = await Promise.all([
-          fetch('./data/expeditions.geojson', { cache: 'no-store' }),
+        const [manifestRes, noteRes] = await Promise.all([
+          fetch('./data/expeditions_manifest.json', { cache: 'no-store' }),
           fetch('./data/field_notes.geojson', { cache: 'no-store' })
         ]);
 
-        if (expRes.ok) {
-          const expJson = await expRes.json();
-          expeditions = parseExpeditionsFromGeoJSON(expJson);
-          loadedExp = true;
-        } else {
-          expeditions = [];
-        }
-
         if (noteRes.ok) {
-          const noteJson = await noteRes.json();
-          fieldNotes = parseFieldNotesFromGeoJSON(noteJson);
+          fieldNotes = parseFieldNotesFromGeoJSON(await noteRes.json());
         } else {
           fieldNotes = [];
+        }
+
+        if (manifestRes.ok) {
+          const m = await manifestRes.json();
+          const sortedYears = Array.isArray(m.years)
+            ? [...m.years].sort((a, b) => Number(b.year) - Number(a.year))
+            : [];
+          const defaultYears = Array.isArray(m.default_years) && m.default_years.length
+            ? m.default_years.map(Number)
+            : sortedYears.slice(0, DEFAULT_INITIAL_YEAR_COUNT).map(x => Number(x.year));
+
+          expeditionsManifest = {
+            schema_version: m.schema_version || 2,
+            updated_at: m.updated_at || '',
+            default_years: defaultYears,
+            years: sortedYears
+          };
+
+          defaultYears.forEach(y => selectedYears.add(y));
+          await loadYearsData(defaultYears);
+          masterConfig.categories.forEach(c => selectedCategories.add(c.name));
+          masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
+          filtersInitialized = true;
+          loadedAny = true;
+        } else {
+          // 後方互換：旧単一ファイル data/expeditions.geojson があれば読み込み、年度別出力で移行可能にする
+          const legacyRes = await fetch('./data/expeditions.geojson', { cache: 'no-store' });
+          if (legacyRes.ok) {
+            expeditions = parseExpeditionsFromGeoJSON(await legacyRes.json());
+            const legacyYears = Array.from(new Set(expeditions.map(e => Number(e.fiscal_year)).filter(Boolean)));
+            legacyYears.forEach(y => {
+              loadedYears.add(y);
+              selectedYears.add(y);
+              dirtyYears.add(y);
+            });
+            manifestDirty = legacyYears.length > 0;
+            masterConfig.categories.forEach(c => selectedCategories.add(c.name));
+            masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
+            filtersInitialized = true;
+            loadedAny = true;
+          }
         }
       } catch (err) {
         console.warn('外部GeoJSONの読み込みに失敗しました:', err);
@@ -1664,15 +1837,9 @@
         fieldNotes = [];
       }
 
-      if (badge) {
-        badge.textContent = loadedExp
-          ? `外部GeoJSON (${expeditions.length}件)`
-          : 'データ未読込';
-        badge.classList.remove('hidden');
-      }
-
-      if (!loadedExp) {
-        showToast('data/expeditions.geojson が読み込めませんでした。HTTPサーバー上または「GeoJSON読込」から開いてください');
+      updateDataSourceBadge();
+      if (!loadedAny) {
+        showToast('data/expeditions_manifest.json が読み込めませんでした。HTTPサーバー上または「GeoJSON読込」から開いてください');
       }
 
       syncMasterFromLoadedData();
@@ -1763,9 +1930,9 @@
     // 8. 横断フィルタUI構築 & 描画
     // =========================================================================
     function rebuildFilterControls() {
-      const years = Array.from(new Set(expeditions.map(e => Number(e.fiscal_year)).filter(Boolean))).sort((a, b) => b - a);
+      const years = getAllKnownYears();
       if (!filtersInitialized) {
-        if (years.length > 0) years.forEach(y => selectedYears.add(y));
+        if (years.length > 0) years.slice(0, DEFAULT_INITIAL_YEAR_COUNT).forEach(y => selectedYears.add(y));
         masterConfig.categories.forEach(c => selectedCategories.add(c.name));
         masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
         if (years.length > 0) filtersInitialized = true;
@@ -1774,14 +1941,33 @@
       const yearContainer = document.getElementById('year-filter-chips');
       yearContainer.innerHTML = years.map(y => {
         const active = selectedYears.has(y);
+        const isLoaded = loadedYears.has(y) || !expeditionsManifest;
+        const isLoading = loadingYears.has(y);
+        const isDirty = dirtyYears.has(y);
+        const entry = getManifestYearEntry(y);
+        const count = isLoaded
+          ? expeditions.filter(e => Number(e.fiscal_year) === y).length
+          : (entry ? Number(entry.count || 0) : 0);
+        const statusHint = isLoading
+          ? '読込中...'
+          : !isLoaded
+            ? 'クリックして読み込み'
+            : isDirty
+              ? '未出力の変更あり'
+              : `${count}件`;
         return `
-          <button type="button" onclick="toggleYearFilter(${y})"
-            class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border transition ${
+          <button type="button" onclick="toggleYearFilter(${y})" title="${y}年度（${statusHint}）"
+            class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border transition inline-flex items-center gap-1 ${
               active
                 ? 'bg-twv-700 text-white border-twv-700 shadow-2xs'
-                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                : isLoaded
+                  ? 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                  : 'bg-slate-50 text-slate-500 border-dashed border-slate-300 hover:bg-slate-100'
             }">
-            ${y}年度
+            <span>${y}年度</span>
+            ${isLoading ? `<span class="text-[9px] opacity-80">…</span>` : ''}
+            ${!isLoaded && !isLoading ? `<span class="text-[9px] opacity-70">(${count})</span>` : ''}
+            ${isDirty ? `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" title="未出力の変更あり"></span>` : ''}
           </button>
         `;
       }).join('');
@@ -1859,15 +2045,37 @@
       if (areas.includes(prevArea)) areaSelect.value = prevArea;
     }
 
-    function toggleYearFilter(year) {
-      if (selectedYears.has(year)) selectedYears.delete(year);
-      else selectedYears.add(year);
+    async function toggleYearFilter(year) {
+      year = Number(year);
+      if (selectedYears.has(year)) {
+        selectedYears.delete(year);
+        rebuildFilterControls();
+        applyFilters();
+        return;
+      }
+      selectedYears.add(year);
+      if (expeditionsManifest && !loadedYears.has(year)) {
+        await loadYearsData([year]);
+        syncMasterFromLoadedData();
+        syncMasterDrivenSelects();
+        renderMapLegend();
+      }
       rebuildFilterControls();
       applyFilters();
     }
 
-    function selectAllYears() {
-      expeditions.forEach(e => selectedYears.add(Number(e.fiscal_year)));
+    async function selectAllYears() {
+      const allYears = getAllKnownYears();
+      allYears.forEach(y => selectedYears.add(y));
+      if (expeditionsManifest) {
+        const unloaded = allYears.filter(y => !loadedYears.has(y));
+        if (unloaded.length > 0) {
+          await loadYearsData(unloaded);
+          syncMasterFromLoadedData();
+          syncMasterDrivenSelects();
+          renderMapLegend();
+        }
+      }
       rebuildFilterControls();
       applyFilters();
     }
@@ -1929,26 +2137,39 @@
       applyFilters();
     }
 
-    function resetFilters() {
+    async function resetFilters() {
       document.getElementById('filter-keyword').value = '';
       selectedPeak = null;
       updateSelectedPeakBadge();
       hidePeakSuggestions();
       document.getElementById('filter-area').value = 'all';
       document.getElementById('filter-pin-type').value = 'all';
-      selectAllYears();
-      selectAllCategories();
-      selectAllCampTypes();
+      const defaultYears = (expeditionsManifest && Array.isArray(expeditionsManifest.default_years) && expeditionsManifest.default_years.length)
+        ? expeditionsManifest.default_years
+        : getAllKnownYears().slice(0, DEFAULT_INITIAL_YEAR_COUNT);
+      selectedYears = new Set(defaultYears);
+      if (expeditionsManifest) {
+        const unloaded = defaultYears.filter(y => !loadedYears.has(y));
+        if (unloaded.length > 0) await loadYearsData(unloaded);
+      }
+      masterConfig.categories.forEach(c => selectedCategories.add(c.name));
+      masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
+      rebuildFilterControls();
+      applyFilters();
     }
 
     function handleKeywordInput() {
       const kw = document.getElementById('filter-keyword').value;
+      document.getElementById('clear-keyword').classList.toggle('hidden', kw.trim() === '' && !selectedPeak);
       if (selectedPeak && kw.trim() !== selectedPeak.name) {
         selectedPeak = null;
         updateSelectedPeakBadge();
       }
-      renderPeakSuggestions();
-      applyFilters();
+      clearTimeout(keywordDebounceTimer);
+      keywordDebounceTimer = setTimeout(() => {
+        renderPeakSuggestions();
+        applyFilters();
+      }, 200);
     }
 
     function hidePeakSuggestions() {
@@ -2112,14 +2333,27 @@
         return true;
       });
 
-      renderExpeditionList(filteredExp);
+      filteredExp.sort((a, b) => {
+        const dCmp = (b.start_date || '').localeCompare(a.start_date || '');
+        return dCmp !== 0 ? dCmp : (b.trip_id || '').localeCompare(a.trip_id || '');
+      });
+
+      displayedRecordLimit = RECORD_PAGE_SIZE;
       lastFilteredExp = filteredExp;
       lastFilteredNotes = filteredNotes;
-      renderMapFeatures(filteredExp, filteredNotes);
+
+      renderExpeditionList(filteredExp);
+      renderMapRoutes(filteredExp);
+      renderMapPins(filteredExp, filteredNotes);
 
       document.getElementById('result-count').textContent = filteredExp.length;
       document.getElementById('mobile-count').textContent = filteredExp.length;
       document.getElementById('notes-count').textContent = filteredNotes.length;
+    }
+
+    function loadMoreExpeditionsInList() {
+      displayedRecordLimit += RECORD_PAGE_SIZE;
+      renderExpeditionList(lastFilteredExp);
     }
 
     function renderExpeditionList(list) {
@@ -2136,7 +2370,10 @@
         return;
       }
 
-      container.innerHTML = list.map(exp => {
+      const visibleList = list.slice(0, displayedRecordLimit);
+      const remaining = list.length - visibleList.length;
+
+      const cardsHtml = visibleList.map(exp => {
         const hex = getCategoryHex(exp.category);
         const noteCount = fieldNotes.filter(n => noteHasTrip(n, exp.trip_id)).length;
         const hasRoute = exp.route && exp.route.length > 1;
@@ -2173,6 +2410,12 @@
           </article>
         `;
       }).join('');
+
+      const moreBtnHtml = remaining > 0
+        ? `<button type="button" onclick="loadMoreExpeditionsInList()" class="w-full py-2.5 bg-white hover:bg-slate-100 text-twv-800 border border-slate-300 rounded-xl text-xs font-bold shadow-2xs transition">さらに表示（残り ${remaining} 件）</button>`
+        : '';
+
+      container.innerHTML = cardsHtml + moreBtnHtml;
       lucide.createIcons();
     }
 
@@ -2204,18 +2447,40 @@
       });
     }
 
-    function renderMapFeatures(expList, notesList) {
+    // ルートポリラインはフィルタ・データ変更時のみ描画（Canvas描画により高速）
+    function renderMapRoutes(expList) {
       routesLayerGroup.clearLayers();
+      expList.forEach(exp => {
+        if (exp.route && exp.route.length > 1) {
+          const hex = getCategoryHex(exp.category);
+          const line = L.polyline(exp.route, {
+            color: hex,
+            weight: 4.5,
+            opacity: 0.88
+          });
+          line.bindTooltip(`[${exp.trip_id}] ${exp.title}（${exp.camp_type || ''}・${exp.category}）`, { sticky: true });
+          line.on('click', () => openDetailDrawer(exp.trip_id, false));
+          line.addTo(routesLayerGroup);
+        }
+      });
+    }
+
+    // 山行ピン・地点ピンはズーム・表示範囲に応じてビューポート内のみ軽量描画
+    function renderMapPins(expList, notesList) {
       markersLayerGroup.clearLayers();
       fieldNotesLayerGroup.clearLayers();
 
       const zoom = map.getZoom();
       const showExpPins = zoom >= 10;
       const showNotePins = zoom >= 11;
+      if (!showExpPins && !showNotePins) return;
 
-      expList.forEach(exp => {
-        const hex = getCategoryHex(exp.category);
-        if (showExpPins) {
+      const viewBounds = map.getBounds().pad(0.15);
+
+      if (showExpPins) {
+        expList.forEach(exp => {
+          if (!viewBounds.contains([exp.lat, exp.lng])) return;
+          const hex = getCategoryHex(exp.category);
           const marker = L.marker([exp.lat, exp.lng], {
             icon: createExpeditionPin(hex)
           });
@@ -2229,23 +2494,13 @@
           );
           marker.on('click', () => openDetailDrawer(exp.trip_id, false));
           marker.addTo(markersLayerGroup);
-        }
-
-        if (exp.route && exp.route.length > 1) {
-          const line = L.polyline(exp.route, {
-            color: hex,
-            weight: 4.5,
-            opacity: 0.88
-          });
-          line.bindTooltip(`[${exp.trip_id}] ${exp.title}（${exp.camp_type || ''}・${exp.category}）`, { sticky: true });
-          line.on('click', () => openDetailDrawer(exp.trip_id, false));
-          line.addTo(routesLayerGroup);
-        }
-      });
+        });
+      }
 
       const showNotes = document.getElementById('toggle-fieldnotes-layer').checked;
       if (showNotes && showNotePins) {
         notesList.forEach(note => {
+          if (!viewBounds.contains([note.lat, note.lng])) return;
           const cfg = getPinTypeConfig(note.note_type);
           const m = L.marker([note.lat, note.lng], {
             icon: createFieldNoteIcon(note.note_type),
@@ -2291,8 +2546,10 @@
 
     function fitAllFeatures() {
       const bounds = L.latLngBounds([]);
-      markersLayerGroup.eachLayer(l => { if (l.getLatLng) bounds.extend(l.getLatLng()); });
       routesLayerGroup.eachLayer(l => { if (l.getBounds) bounds.extend(l.getBounds()); });
+      lastFilteredExp.forEach(exp => {
+        if (!isNaN(exp.lat) && !isNaN(exp.lng)) bounds.extend([exp.lat, exp.lng]);
+      });
       if (bounds.isValid()) {
         map.fitBounds(bounds.pad(0.18), { maxZoom: 12 });
       } else {
@@ -2777,7 +3034,7 @@ function detectAreaFromCoords(lat, lng) {
       cancelLocationPicking();
     }
 
-    function handleSaveExpedition(e) {
+    async function handleSaveExpedition(e) {
       e.preventDefault();
       const editOldId = document.getElementById('form-edit-trip-id').value;
       const tripId = document.getElementById('form-trip-id').value.trim();
@@ -2794,8 +3051,14 @@ function detectAreaFromCoords(lat, lng) {
       const lat = parseFloat(document.getElementById('form-lat').value);
       const lng = parseFloat(document.getElementById('form-lng').value);
 
+      // 未読込の既存年度へ保存・移動する場合は、上書き消失を防ぐため先に既存年度データを読み込む
+      if (expeditionsManifest && !loadedYears.has(fiscalYear)) {
+        await loadYearsData([fiscalYear]);
+      }
+
       const existingIdx = editOldId ? expeditions.findIndex(x => x.trip_id === editOldId) : -1;
       const prevExp = existingIdx !== -1 ? expeditions[existingIdx] : null;
+      const prevYear = prevExp ? Number(prevExp.fiscal_year) : null;
 
       const recordObj = {
         trip_id: tripId,
@@ -2821,22 +3084,33 @@ function detectAreaFromCoords(lat, lng) {
         expeditions[existingIdx] = recordObj;
         if (editOldId !== tripId) {
           fieldNotes.forEach(n => {
-            (n.logs || []).forEach(l => { if (l.trip_id === editOldId) l.trip_id = tripId; });
+            (n.logs || []).forEach(l => {
+              if (l.trip_id === editOldId) {
+                l.trip_id = tripId;
+                fieldNotesDirty = true;
+              }
+            });
           });
         }
       } else {
         expeditions.unshift(recordObj);
       }
 
+      loadedYears.add(fiscalYear);
+      dirtyYears.add(fiscalYear);
+      if (prevYear && prevYear !== fiscalYear) dirtyYears.add(prevYear);
+      manifestDirty = true;
+
       selectedYears.add(fiscalYear);
       selectedCategories.add(category);
       selectedCampTypes.add(campType);
 
       closeExpeditionModal();
+      updateDataSourceBadge();
       rebuildFilterControls();
       applyFilters();
       openDetailDrawer(tripId, true);
-      showToast(existingIdx !== -1 ? `山行記録 [${tripId}] を更新しました` : `新規山行記録 [${tripId}] を登録しました`);
+      showToast(existingIdx !== -1 ? `山行記録 [${tripId}] を更新しました（GeoJSON出力から保存してください）` : `新規山行記録 [${tripId}] を登録しました（GeoJSON出力から保存してください）`);
     }
 
     function renderNoteLogsEditor() {
@@ -2966,6 +3240,8 @@ function detectAreaFromCoords(lat, lng) {
         fieldNotes.unshift(noteObj);
       }
 
+      fieldNotesDirty = true;
+      updateDirtyExportBadge();
       document.getElementById('toggle-fieldnotes-layer').checked = true;
       closeNoteModal();
       applyFilters();
@@ -2978,12 +3254,19 @@ function detectAreaFromCoords(lat, lng) {
     function handleDeleteExpedition() {
       const editOldId = document.getElementById('form-edit-trip-id').value;
       if (!editOldId) return;
+      const target = expeditions.find(e => e.trip_id === editOldId);
+      const removedYear = target ? Number(target.fiscal_year) : null;
       expeditions = expeditions.filter(e => e.trip_id !== editOldId);
+      if (removedYear) {
+        dirtyYears.add(removedYear);
+        manifestDirty = true;
+      }
       currentDetailTripId = null;
       closeExpeditionModal();
+      updateDataSourceBadge();
       rebuildFilterControls();
       applyFilters();
-      showToast(`山行記録 [${editOldId}] を削除しました`);
+      showToast(`山行記録 [${editOldId}] を削除しました（GeoJSON出力から反映してください）`);
     }
 
     // =========================================================================
@@ -3047,6 +3330,8 @@ function detectAreaFromCoords(lat, lng) {
       const editId = document.getElementById('note-edit-id').value;
       if (!editId) return;
       fieldNotes = fieldNotes.filter(n => n.note_id !== editId);
+      fieldNotesDirty = true;
+      updateDirtyExportBadge();
       closeNoteModal();
       applyFilters();
       if (currentDetailTripId) openDetailDrawer(currentDetailTripId, false);
@@ -3054,93 +3339,34 @@ function detectAreaFromCoords(lat, lng) {
     }
 
     // =========================================================================
-    // 13. GeoJSON エクスポート & インポート機能
+    // 13. GeoJSON ペイロード生成・年度別エクスポート & インポート機能
+    //     ※ 将来の GAS中継→GitHub保存（3-A-②）では buildSyncPayload() をそのまま送信利用
     // =========================================================================
-    function openExportModal() {
-      document.getElementById('export-modal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-    function closeExportModal() {
-      document.getElementById('export-modal').classList.add('hidden');
-    }
-    function openImportModal() {
-      document.getElementById('import-modal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-    function closeImportModal() {
-      document.getElementById('import-modal').classList.add('hidden');
+    function roundCoord(val) {
+      return Math.round(Number(val) * 100000) / 100000;
     }
 
-    function handleImportGeoJSON(e, targetType) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const json = JSON.parse(ev.target.result);
-          if (targetType === 'expeditions') {
-            const imported = parseExpeditionsFromGeoJSON(json);
-            imported.forEach(item => {
-              const idx = expeditions.findIndex(x => x.trip_id === item.trip_id);
-              if (idx !== -1) expeditions[idx] = item;
-              else expeditions.push(item);
-              selectedYears.add(item.fiscal_year);
-              selectedCategories.add(item.category);
-              selectedCampTypes.add(item.camp_type);
-            });
-            syncMasterFromLoadedData();
-            syncMasterDrivenSelects();
-            renderMapLegend();
-            rebuildFilterControls();
-            applyFilters();
-            fitAllFeatures();
-            showToast(`expeditions.geojson を読み込みました (${imported.length}件)`);
-          } else {
-            const imported = parseFieldNotesFromGeoJSON(json);
-            imported.forEach(item => {
-              const idx = fieldNotes.findIndex(x => x.note_id === item.note_id);
-              if (idx !== -1) fieldNotes[idx] = item;
-              else fieldNotes.push(item);
-            });
-            syncMasterFromLoadedData();
-            syncMasterDrivenSelects();
-            renderMapLegend();
-            applyFilters();
-            showToast(`field_notes.geojson を読み込みました (${imported.length}件)`);
-          }
-        } catch (err) {
-          console.error(err);
-          showToast('GeoJSONの読み込みに失敗しました。ファイル形式を確認してください');
-        }
-      };
-      reader.readAsText(file);
-    }
+    function buildYearExpeditionsFeatureCollection(year) {
+      year = Number(year);
+      const yearItems = expeditions
+        .filter(e => Number(e.fiscal_year) === year)
+        .sort((a, b) => {
+          const dCmp = (b.start_date || '').localeCompare(a.start_date || '');
+          return dCmp !== 0 ? dCmp : (b.trip_id || '').localeCompare(a.trip_id || '');
+        });
 
-    function triggerJsonDownload(obj, filename) {
-      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/geo+json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function downloadExpeditionsGeoJSON() {
-      const fc = {
+      return {
         type: 'FeatureCollection',
-        features: expeditions.map(exp => {
+        features: yearItems.map(exp => {
           const hasLine = exp.route && exp.route.length > 1;
           return {
             type: 'Feature',
             geometry: hasLine
-              ? { type: 'LineString', coordinates: exp.route.map(pt => [pt[1], pt[0]]) }
-              : { type: 'Point', coordinates: [exp.lng, exp.lat] },
+              ? { type: 'LineString', coordinates: exp.route.map(pt => [roundCoord(pt[1]), roundCoord(pt[0])]) }
+              : { type: 'Point', coordinates: [roundCoord(exp.lng), roundCoord(exp.lat)] },
             properties: {
               trip_id: exp.trip_id,
-              fiscal_year: exp.fiscal_year,
+              fiscal_year: year,
               category: exp.category,
               camp_type: exp.camp_type || '個人山行',
               title: exp.title,
@@ -3150,8 +3376,8 @@ function detectAreaFromCoords(lat, lng) {
               distance_km: exp.distance_km,
               ascent_m: exp.ascent_m,
               descent_m: exp.descent_m,
-              lat: exp.lat,
-              lng: exp.lng,
+              lat: roundCoord(exp.lat),
+              lng: roundCoord(exp.lng),
               is_public: exp.is_public,
               plan_doc_url: exp.plan_doc_url,
               fb_doc_url: exp.fb_doc_url
@@ -3159,12 +3385,39 @@ function detectAreaFromCoords(lat, lng) {
           };
         })
       };
-      triggerJsonDownload(fc, 'expeditions.geojson');
-      showToast('expeditions.geojson をダウンロードしました');
     }
 
-    function downloadFieldNotesGeoJSON() {
-      const fc = {
+    function buildExpeditionsManifestObject(nowIso = new Date().toISOString()) {
+      const allYears = getAllKnownYears();
+      const yearsList = allYears
+        .map(year => {
+          const prevEntry = getManifestYearEntry(year);
+          const isLoaded = loadedYears.has(year) || !expeditionsManifest;
+          const count = isLoaded
+            ? expeditions.filter(e => Number(e.fiscal_year) === year).length
+            : Number(prevEntry?.count || 0);
+          const updatedAt = dirtyYears.has(year)
+            ? nowIso
+            : (prevEntry?.updated_at || nowIso);
+          return {
+            year,
+            file: `expeditions/${year}.geojson`,
+            count,
+            updated_at: updatedAt
+          };
+        })
+        .filter(item => item.count > 0);
+
+      return {
+        schema_version: 2,
+        updated_at: nowIso,
+        default_years: yearsList.slice(0, DEFAULT_INITIAL_YEAR_COUNT).map(x => x.year),
+        years: yearsList
+      };
+    }
+
+    function buildFieldNotesFeatureCollection() {
+      return {
         type: 'FeatureCollection',
         features: fieldNotes.map(n => {
           const latest = getLatestNoteLog(n);
@@ -3172,7 +3425,7 @@ function detectAreaFromCoords(lat, lng) {
             type: 'Feature',
             geometry: {
               type: 'Point',
-              coordinates: [n.lng, n.lat]
+              coordinates: [roundCoord(n.lng), roundCoord(n.lat)]
             },
             properties: {
               note_id: n.note_id,
@@ -3187,8 +3440,281 @@ function detectAreaFromCoords(lat, lng) {
           };
         })
       };
-      triggerJsonDownload(fc, 'field_notes.geojson');
-      showToast('field_notes.geojson をダウンロードしました');
+    }
+
+    /**
+     * 変更のあったファイル群を GitHub リポジトリ相対パス付きで生成する共通ビルダー。
+     * 手動一括ダウンロードおよび将来の GAS中継（doPost -> GitHub API commit）で共用する。
+     */
+    function buildSyncPayload() {
+      const nowIso = new Date().toISOString();
+      const files = [];
+
+      Array.from(dirtyYears).sort((a, b) => b - a).forEach(year => {
+        const prevEntry = getManifestYearEntry(year);
+        files.push({
+          kind: 'expeditions_year',
+          year,
+          filename: `${year}.geojson`,
+          path: `data/expeditions/${year}.geojson`,
+          base_updated_at: prevEntry?.updated_at || null,
+          compact: true,
+          data: buildYearExpeditionsFeatureCollection(year)
+        });
+      });
+
+      if (manifestDirty || dirtyYears.size > 0) {
+        files.push({
+          kind: 'manifest',
+          filename: 'expeditions_manifest.json',
+          path: 'data/expeditions_manifest.json',
+          base_updated_at: expeditionsManifest?.updated_at || null,
+          compact: false,
+          data: buildExpeditionsManifestObject(nowIso)
+        });
+      }
+
+      if (fieldNotesDirty) {
+        files.push({
+          kind: 'field_notes',
+          filename: 'field_notes.geojson',
+          path: 'data/field_notes.geojson',
+          compact: false,
+          data: buildFieldNotesFeatureCollection()
+        });
+      }
+
+      return { generated_at: nowIso, files };
+    }
+
+    function renderExportModalContent() {
+      const dirtySection = document.getElementById('export-dirty-section');
+      const yearsListEl = document.getElementById('export-years-list');
+      const manifestTag = document.getElementById('export-manifest-dirty-tag');
+      const notesTag = document.getElementById('export-notes-dirty-tag');
+
+      if (manifestTag) manifestTag.classList.toggle('hidden', !(manifestDirty || dirtyYears.size > 0));
+      if (notesTag) notesTag.classList.toggle('hidden', !fieldNotesDirty);
+
+      const payload = buildSyncPayload();
+      if (payload.files.length > 0) {
+        dirtySection.innerHTML = `
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600"></i>
+                未出力の変更ファイル (${payload.files.length}件)
+              </span>
+              <button type="button" onclick="downloadAllDirtyFiles()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                変更ファイルをまとめて保存
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${payload.files.map(f => `<span class="text-[11px] font-mono bg-white text-amber-900 border border-amber-200 px-2 py-0.5 rounded">${f.path}</span>`).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        dirtySection.innerHTML = `
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>未出力の変更はありません。必要に応じて下のボタンから個別ダウンロードできます。</span>
+          </div>
+        `;
+      }
+
+      const loadedList = Array.from(new Set([
+        ...Array.from(loadedYears),
+        ...Array.from(dirtyYears),
+        ...expeditions.map(e => Number(e.fiscal_year)).filter(Boolean)
+      ])).sort((a, b) => b - a);
+
+      if (loadedList.length === 0) {
+        yearsListEl.innerHTML = `<p class="text-xs text-slate-400 col-span-2">出力可能な読込済み年度がありません。</p>`;
+      } else {
+        yearsListEl.innerHTML = loadedList.map(year => {
+          const count = expeditions.filter(e => Number(e.fiscal_year) === year).length;
+          const isDirty = dirtyYears.has(year);
+          return `
+            <button type="button" onclick="downloadYearExpeditionsGeoJSON(${year})"
+              class="px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2 border transition ${
+                isDirty
+                  ? 'bg-twv-700 hover:bg-twv-800 text-white border-twv-700 shadow-xs'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
+              }">
+              <span class="flex items-center gap-1.5 font-mono">
+                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                ${year}.geojson
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="text-[10px] ${isDirty ? 'text-emerald-200' : 'text-slate-400'}">${count}件</span>
+                ${isDirty ? `<span class="bg-amber-300 text-slate-950 text-[10px] px-1.5 rounded-full">要更新</span>` : ''}
+              </span>
+            </button>
+          `;
+        }).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function openExportModal() {
+      renderExportModalContent();
+      document.getElementById('export-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeExportModal() {
+      document.getElementById('export-modal').classList.add('hidden');
+    }
+    function openImportModal() {
+      document.getElementById('import-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeImportModal() {
+      document.getElementById('import-modal').classList.add('hidden');
+    }
+
+    async function handleImportGeoJSON(e, targetType) {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const readFileText = f => new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = ev => resolve(ev.target.result);
+        r.onerror = reject;
+        r.readAsText(f);
+      });
+
+      try {
+        if (targetType === 'expeditions') {
+          let totalImported = 0;
+          const allImported = [];
+          for (const f of files) {
+            const json = JSON.parse(await readFileText(f));
+            allImported.push(...parseExpeditionsFromGeoJSON(json));
+          }
+
+          // 未読込年度が含まれていれば先に読み込んで既存データを保護
+          const importedYears = Array.from(new Set(allImported.map(x => Number(x.fiscal_year)).filter(Boolean)));
+          if (expeditionsManifest) {
+            const unloaded = importedYears.filter(y => !loadedYears.has(y));
+            if (unloaded.length > 0) await loadYearsData(unloaded);
+          }
+
+          allImported.forEach(item => {
+            const idx = expeditions.findIndex(x => x.trip_id === item.trip_id);
+            if (idx !== -1) expeditions[idx] = item;
+            else expeditions.push(item);
+            const y = Number(item.fiscal_year);
+            loadedYears.add(y);
+            dirtyYears.add(y);
+            selectedYears.add(y);
+            selectedCategories.add(item.category);
+            selectedCampTypes.add(item.camp_type);
+            totalImported++;
+          });
+          if (totalImported > 0) manifestDirty = true;
+
+          syncMasterFromLoadedData();
+          syncMasterDrivenSelects();
+          renderMapLegend();
+          updateDataSourceBadge();
+          rebuildFilterControls();
+          applyFilters();
+          fitAllFeatures();
+          showToast(`山行GeoJSONを読み込みました (${totalImported}件 / ${importedYears.length}年度)`);
+        } else {
+          let totalNotes = 0;
+          for (const f of files) {
+            const json = JSON.parse(await readFileText(f));
+            const imported = parseFieldNotesFromGeoJSON(json);
+            imported.forEach(item => {
+              const idx = fieldNotes.findIndex(x => x.note_id === item.note_id);
+              if (idx !== -1) fieldNotes[idx] = item;
+              else fieldNotes.push(item);
+              totalNotes++;
+            });
+          }
+          if (totalNotes > 0) fieldNotesDirty = true;
+          syncMasterFromLoadedData();
+          syncMasterDrivenSelects();
+          renderMapLegend();
+          updateDirtyExportBadge();
+          applyFilters();
+          showToast(`field_notes.geojson を読み込みました (${totalNotes}件)`);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('GeoJSONの読み込みに失敗しました。ファイル形式を確認してください');
+      } finally {
+        e.target.value = '';
+      }
+    }
+
+    function triggerJsonDownload(obj, filename, compact = false) {
+      const jsonStr = compact ? JSON.stringify(obj) : JSON.stringify(obj, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/geo+json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadYearExpeditionsGeoJSON(year) {
+      year = Number(year);
+      const fc = buildYearExpeditionsFeatureCollection(year);
+      triggerJsonDownload(fc, `${year}.geojson`, true);
+      dirtyYears.delete(year);
+      updateDirtyExportBadge();
+      rebuildFilterControls();
+      renderExportModalContent();
+      showToast(`${year}.geojson を保存しました（${fc.features.length}件 → data/expeditions/${year}.geojson へ配置）`);
+    }
+
+    function downloadExpeditionsManifest() {
+      const manifestObj = buildExpeditionsManifestObject();
+      triggerJsonDownload(manifestObj, 'expeditions_manifest.json', false);
+      expeditionsManifest = manifestObj;
+      manifestDirty = false;
+      updateDataSourceBadge();
+      renderExportModalContent();
+      showToast('expeditions_manifest.json を保存しました（data/ 直下へ配置）');
+    }
+
+    function downloadFieldNotesGeoJSON() {
+      const fc = buildFieldNotesFeatureCollection();
+      triggerJsonDownload(fc, 'field_notes.geojson', false);
+      fieldNotesDirty = false;
+      updateDirtyExportBadge();
+      renderExportModalContent();
+      showToast('field_notes.geojson を保存しました（data/ 直下へ配置）');
+    }
+
+    async function downloadAllDirtyFiles() {
+      const payload = buildSyncPayload();
+      if (payload.files.length === 0) return;
+
+      for (let i = 0; i < payload.files.length; i++) {
+        const f = payload.files[i];
+        triggerJsonDownload(f.data, f.filename, f.compact);
+        if (f.kind === 'expeditions_year') dirtyYears.delete(f.year);
+        if (f.kind === 'manifest') {
+          expeditionsManifest = f.data;
+          manifestDirty = false;
+        }
+        if (f.kind === 'field_notes') fieldNotesDirty = false;
+        if (i < payload.files.length - 1) {
+          await new Promise(r => setTimeout(r, 250));
+        }
+      }
+      updateDataSourceBadge();
+      rebuildFilterControls();
+      renderExportModalContent();
+      showToast(`変更ファイル ${payload.files.length}件 をダウンロードしました`);
     }
 
     // =========================================================================
@@ -3279,7 +3805,7 @@ function detectAreaFromCoords(lat, lng) {
 
     map.on('zoomend moveend', () => {
       updateZoomPeaks();
-      renderMapFeatures(lastFilteredExp, lastFilteredNotes);
+      renderMapPins(lastFilteredExp, lastFilteredNotes);
     });
 
     // =========================================================================
