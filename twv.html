@@ -1065,9 +1065,9 @@
             </div>
             <div class="flex flex-col justify-end">
               <div class="flex items-center gap-1 font-mono text-[11px] bg-white px-2 py-1.5 border border-slate-300 rounded-lg">
-                <input type="number" step="any" id="note-lat" required class="w-full outline-none bg-transparent text-xs" placeholder="緯度">
+                <input type="number" step="any" id="note-lat" required onchange="handleNoteCoordsChange()" class="w-full outline-none bg-transparent text-xs" placeholder="緯度">
                 <span class="text-slate-400">,</span>
-                <input type="number" step="any" id="note-lng" required class="w-full outline-none bg-transparent text-xs" placeholder="経度">
+                <input type="number" step="any" id="note-lng" required onchange="handleNoteCoordsChange()" class="w-full outline-none bg-transparent text-xs" placeholder="経度">
               </div>
             </div>
           </div>
@@ -1090,25 +1090,46 @@
             <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-amber-600"></i>
             <span id="note-new-log-heading">山行の記録を追加</span>
           </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label for="note-trip-id" class="text-[10px] font-bold text-slate-600 flex items-center gap-1.5">
+                <span>山行ID</span>
+                <span id="note-trip-match-badge" class="font-normal text-amber-800" title="現在読み込み済みの年度データから抽出しています"></span>
+              </label>
+              <label class="inline-flex items-center gap-1 text-[10px] text-slate-600 cursor-pointer select-none">
+                <input type="checkbox" id="note-trip-show-all" onchange="refreshNoteTripCandidates()" class="accent-amber-600 rounded">
+                <span>周辺以外も表示</span>
+              </label>
+            </div>
+            <div class="relative">
+              <i data-lucide="search" class="w-3 h-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="note-trip-search" oninput="refreshNoteTripCandidates()" autocomplete="off"
+                placeholder="企画ID・企画名で絞り込み（入力時は全範囲から検索）"
+                class="w-full pl-7 pr-6 py-1 bg-white border border-slate-300 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500">
+              <button type="button" id="note-trip-search-clear" onclick="clearNoteTripSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" title="検索をクリア">
+                <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <select id="note-trip-id" onchange="handleNoteTripSelectionChange()" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs"></select>
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">山行ID</label>
-              <select id="note-trip-id" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs"></select>
+              <label for="note-observed-date" class="flex items-center justify-between gap-1 text-[10px] font-bold text-slate-600 mb-0.5">
+                <span class="shrink-0">記録・観測日</span>
+                <span id="note-date-hint" class="font-normal text-amber-700 truncate"></span>
+              </label>
+              <input type="date" id="note-observed-date" oninput="handleNoteDateManualInput()" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
             </div>
             <div>
-              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">記録・観測日</label>
-              <input type="date" id="note-observed-date" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+              <label for="note-reliability" class="block text-[10px] font-bold text-slate-600 mb-0.5">状況・信頼度</label>
+              <select id="note-reliability" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                <option value="確認済み・良好">確認済み・良好</option>
+                <option value="信頼できる">信頼できる</option>
+                <option value="要注意・不安定">要注意・不安定</option>
+                <option value="通行困難・閉鎖/枯渇">通行困難・閉鎖/枯渇</option>
+                <option value="参考情報">参考情報</option>
+              </select>
             </div>
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">状況・信頼度</label>
-            <select id="note-reliability" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
-              <option value="確認済み・良好">確認済み・良好</option>
-              <option value="信頼できる">信頼できる</option>
-              <option value="要注意・不安定">要注意・不安定</option>
-              <option value="通行困難・閉鎖/枯渇">通行困難・閉鎖/枯渇</option>
-              <option value="参考情報">参考情報</option>
-            </select>
           </div>
           <div>
             <label class="block text-[10px] font-bold text-slate-600 mb-0.5">現地メモ・詳細状況</label>
@@ -1977,6 +1998,7 @@
     const MAX_AUTO_RENDER_ROUTES = 600;
     const DEFAULT_MAP_BOUNDS = [[34.2, 135.2], [38.0, 140.8]]; // 近畿・中部〜南東北（標準ズーム7相当）
     const DEFAULT_JUMP_SPLIT_KM = 3;
+    const NOTE_NEARBY_RADIUS_M = 2000;
 
     /**
      * 将来の 3-A-②（GAS中継 ＋ GitHub保存）接続用リザーブ設定
@@ -2036,6 +2058,8 @@
     let pickingTargetMode = null;
     let presetPinTripId = null;
     let editingNoteLogs = [];
+    let noteDateAutoRangeLabel = '';
+    let noteTripCandidatesCache = null;
 
     // =========================================================================
     // 3. Leaflet 地図・国土地理院タイル初期化（preferCanvas による大量ルート高速描画）
@@ -5531,8 +5555,11 @@ function detectAreaFromCoords(lat, lng) {
 
       document.getElementById('note-lat').value = lat;
       document.getElementById('note-lng').value = lng;
-      document.getElementById('note-observed-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('note-trip-search').value = '';
+      document.getElementById('note-trip-show-all').checked = false;
+      noteTripCandidatesCache = null;
       populateNoteTripIdSelect(defaultTripId);
+      applyEstimatedDateForSelectedTrip();
 
       document.getElementById('note-modal').classList.remove('hidden');
       lucide.createIcons();
@@ -5553,10 +5580,13 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('note-type').value = cfg.name;
       document.getElementById('note-lat').value = note.lat;
       document.getElementById('note-lng').value = note.lng;
-      document.getElementById('note-observed-date').value = new Date().toISOString().slice(0, 10);
       document.getElementById('note-description').value = '';
+      document.getElementById('note-trip-search').value = '';
+      document.getElementById('note-trip-show-all').checked = false;
+      noteTripCandidatesCache = null;
       const activeTripId = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
       populateNoteTripIdSelect(defaultTripId || activeTripId);
+      applyEstimatedDateForSelectedTrip();
 
       editingNoteLogs = JSON.parse(JSON.stringify(note.logs || []));
       renderNoteLogsEditor();
@@ -5682,19 +5712,327 @@ function detectAreaFromCoords(lat, lng) {
       }
     });
 
-    function populateNoteTripIdSelect(selectedId) {
-      const sel = document.getElementById('note-trip-id');
+    function getTodayJstIso() {
+      return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+
+    function calcPointToExpeditionMetrics(exp, lat, lng) {
+      if (!exp || isNaN(lat) || isNaN(lng)) {
+        return { distM: Infinity, ratio: 0, hasTrack: false };
+      }
+      const segs = getExpeditionSegments(exp);
+      const mLat = 111320;
+      const mLng = 111320 * Math.cos((lat * Math.PI) / 180);
+      let bestDistM = Infinity;
+      let bestCumM = 0;
+      let totalWalkM = 0;
+
+      segs.forEach(seg => {
+        if (!Array.isArray(seg) || seg.length < 2) return;
+        for (let i = 0; i < seg.length - 1; i++) {
+          const aLat = seg[i][0];
+          const aLng = seg[i][1];
+          const bLat = seg[i + 1][0];
+          const bLng = seg[i + 1][1];
+          const segLen = calcDistanceMeters(aLat, aLng, bLat, bLng);
+
+          const ax = (aLng - lng) * mLng;
+          const ay = (aLat - lat) * mLat;
+          const bx = (bLng - lng) * mLng;
+          const by = (bLat - lat) * mLat;
+          const vx = bx - ax;
+          const vy = by - ay;
+          const len2 = vx * vx + vy * vy;
+          const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * vx + ay * vy) / len2));
+          const cx = ax + t * vx;
+          const cy = ay + t * vy;
+          const d = Math.hypot(cx, cy);
+
+          if (d < bestDistM) {
+            bestDistM = d;
+            bestCumM = totalWalkM + t * segLen;
+          }
+          totalWalkM += segLen;
+        }
+      });
+
+      if (!isFinite(bestDistM)) {
+        if (!isNaN(exp.lat) && !isNaN(exp.lng)) {
+          return { distM: calcDistanceMeters(lat, lng, exp.lat, exp.lng), ratio: 0, hasTrack: false };
+        }
+        return { distM: Infinity, ratio: 0, hasTrack: false };
+      }
+
+      const ratio = totalWalkM > 0 ? Math.max(0, Math.min(1, bestCumM / totalWalkM)) : 0;
+      return { distM: bestDistM, ratio, hasTrack: true };
+    }
+
+    function formatCompactDateSpan(startDate, endDate) {
+      if (!startDate) return '';
+      const end = endDate || startDate;
+      if (startDate === end) return startDate;
+      if (startDate.slice(0, 4) === end.slice(0, 4)) {
+        return `${startDate}〜${end.slice(5)}`;
+      }
+      return `${startDate}〜${end}`;
+    }
+
+    function formatShortMonthDayRange(startDate, endDate) {
+      if (!startDate) return '';
+      const end = endDate || startDate;
+      const fmt = d => `${parseInt(d.slice(5, 7), 10)}/${parseInt(d.slice(8, 10), 10)}`;
+      if (startDate === end) return fmt(startDate);
+      if (startDate.slice(0, 4) === end.slice(0, 4)) {
+        return `${fmt(startDate)}〜${fmt(end)}`;
+      }
+      return `${startDate.slice(0, 4)}/${fmt(startDate)}〜${end.slice(0, 4)}/${fmt(end)}`;
+    }
+
+    function formatNearbyDistanceLabel(distM) {
+      if (!isFinite(distM)) return '';
+      if (distM < 1000) return `約${Math.round(distM)}m`;
+      return `約${(distM / 1000).toFixed(1)}km`;
+    }
+
+    function estimateObservedDateForExpedition(exp, ratio, hasTrack = true) {
+      if (!exp || !exp.start_date || !/^\d{4}-\d{2}-\d{2}$/.test(exp.start_date)) {
+        return { date: '', hint: '', rangeLabel: '' };
+      }
+      const startStr = exp.start_date;
+      const endStr = (exp.end_date && /^\d{4}-\d{2}-\d{2}$/.test(exp.end_date)) ? exp.end_date : startStr;
+      const [sy, sm, sd] = startStr.split('-').map(Number);
+      const [ey, em, ed] = endStr.split('-').map(Number);
+      const startMs = Date.UTC(sy, sm - 1, sd);
+      const endMs = Date.UTC(ey, em - 1, ed);
+      const daySpan = Math.max(0, Math.round((endMs - startMs) / 86400000));
+      const rangeLabel = formatShortMonthDayRange(startStr, endStr);
+
+      if (daySpan === 0) {
+        return { date: startStr, hint: '日帰り', rangeLabel };
+      }
+      if (!hasTrack) {
+        return { date: startStr, hint: `日程 (${rangeLabel})`, rangeLabel };
+      }
+      const clampedRatio = Math.max(0, Math.min(1, Number(ratio) || 0));
+      const dayIndex = Math.min(daySpan, Math.floor(clampedRatio * (daySpan + 1)));
+      const estDate = new Date(startMs + dayIndex * 86400000).toISOString().slice(0, 10);
+      return {
+        date: estDate,
+        hint: `推定 (${rangeLabel})`,
+        rangeLabel
+      };
+    }
+
+    function buildNoteTripCandidates(lat, lng) {
       const grouped = new Map();
       expeditions.forEach(e => {
         if (!e.trip_id) return;
-        if (!grouped.has(e.trip_id)) grouped.set(e.trip_id, new Set());
-        if (e.title) grouped.get(e.trip_id).add(e.title);
+        const { distM, ratio, hasTrack } = calcPointToExpeditionMetrics(e, lat, lng);
+        const existing = grouped.get(e.trip_id);
+        if (!existing) {
+          grouped.set(e.trip_id, {
+            trip_id: e.trip_id,
+            bestExp: e,
+            minDistM: distM,
+            ratio,
+            hasTrack,
+            titles: new Set(e.title ? [e.title] : []),
+            areas: new Set(e.area ? [e.area] : []),
+            dates: new Set([e.start_date, e.end_date].filter(Boolean)),
+            campTypes: new Set(e.camp_type ? [e.camp_type] : [])
+          });
+        } else {
+          if (e.title) existing.titles.add(e.title);
+          if (e.area) existing.areas.add(e.area);
+          if (e.start_date) existing.dates.add(e.start_date);
+          if (e.end_date) existing.dates.add(e.end_date);
+          if (e.camp_type) existing.campTypes.add(e.camp_type);
+          const isCloser = distM < existing.minDistM;
+          const isSameDistNewer = distM === existing.minDistM && (e.start_date || '') > (existing.bestExp.start_date || '');
+          if (isCloser || isSameDistNewer) {
+            existing.bestExp = e;
+            existing.minDistM = distM;
+            existing.ratio = ratio;
+            existing.hasTrack = hasTrack;
+          }
+        }
       });
-      const optionsHtml = Array.from(grouped.entries()).map(([tid, titles]) => {
-        const label = Array.from(titles).join(' / ');
-        return `<option value="${escapeHtml(tid)}" ${tid === selectedId ? 'selected' : ''}>${escapeHtml(tid)} (${escapeHtml(label)})</option>`;
-      }).join('');
-      sel.innerHTML = `<option value="">(汎用地点・山行紐づけなし)</option>` + optionsHtml;
+
+      return Array.from(grouped.values()).map(item => ({
+        trip_id: item.trip_id,
+        title: item.bestExp.title || Array.from(item.titles).join(' / '),
+        searchHaystack: `${item.trip_id} ${Array.from(item.titles).join(' ')} ${Array.from(item.areas).join(' ')} ${Array.from(item.dates).join(' ')} ${Array.from(item.campTypes).join(' ')}`.toLowerCase(),
+        start_date: item.bestExp.start_date || '',
+        end_date: item.bestExp.end_date || item.bestExp.start_date || '',
+        minDistM: item.minDistM,
+        ratio: item.ratio,
+        hasTrack: item.hasTrack,
+        isNearby: item.minDistM <= NOTE_NEARBY_RADIUS_M,
+        bestExp: item.bestExp
+      }));
+    }
+
+    function getNoteTripCandidates(lat, lng) {
+      const sameLat = (isNaN(lat) && isNaN(noteTripCandidatesCache?.lat)) || noteTripCandidatesCache?.lat === lat;
+      const sameLng = (isNaN(lng) && isNaN(noteTripCandidatesCache?.lng)) || noteTripCandidatesCache?.lng === lng;
+      if (noteTripCandidatesCache && sameLat && sameLng && noteTripCandidatesCache.expLen === expeditions.length) {
+        return noteTripCandidatesCache.items;
+      }
+      const items = buildNoteTripCandidates(lat, lng);
+      noteTripCandidatesCache = { lat, lng, expLen: expeditions.length, items };
+      return items;
+    }
+
+    function compareNoteCandidatesNewestFirst(a, b) {
+      const sCmp = (b.start_date || '').localeCompare(a.start_date || '');
+      if (sCmp !== 0) return sCmp;
+      const eCmp = (b.end_date || '').localeCompare(a.end_date || '');
+      if (eCmp !== 0) return eCmp;
+      return (b.trip_id || '').localeCompare(a.trip_id || '');
+    }
+
+    function populateNoteTripIdSelect(selectedId = '') {
+      const sel = document.getElementById('note-trip-id');
+      const searchInput = document.getElementById('note-trip-search');
+      const clearBtn = document.getElementById('note-trip-search-clear');
+      const showAllCb = document.getElementById('note-trip-show-all');
+      const badgeEl = document.getElementById('note-trip-match-badge');
+
+      const lat = parseFloat(document.getElementById('note-lat')?.value);
+      const lng = parseFloat(document.getElementById('note-lng')?.value);
+      const rawKw = searchInput ? searchInput.value.trim() : '';
+      const kwLower = rawKw.toLowerCase();
+      const tokens = kwLower.split(/[\s　]+/).filter(Boolean);
+      const showAll = Boolean(showAllCb?.checked);
+
+      if (clearBtn) clearBtn.classList.toggle('hidden', rawKw === '');
+
+      const allCandidates = getNoteTripCandidates(lat, lng);
+      const matched = tokens.length > 0
+        ? allCandidates.filter(c => tokens.every(t => c.searchHaystack.includes(t)))
+        : allCandidates;
+
+      const nearbyList = matched.filter(c => c.isNearby).sort(compareNoteCandidatesNewestFirst);
+      const otherList = matched.filter(c => !c.isNearby).sort(compareNoteCandidatesNewestFirst);
+
+      const renderOption = (c, includeDist) => {
+        const dateSpan = formatCompactDateSpan(c.start_date, c.end_date);
+        const distPart = includeDist ? formatNearbyDistanceLabel(c.minDistM) : '';
+        const meta = [dateSpan, distPart].filter(Boolean).join(' / ');
+        const label = `${c.trip_id} ${c.title}${meta ? ` (${meta})` : ''}`;
+        return `<option value="${escapeHtml(c.trip_id)}">${escapeHtml(label)}</option>`;
+      };
+
+      const parts = [`<option value="">(汎用地点・山行紐づけなし)</option>`];
+      const visibleIds = new Set(['']);
+
+      if (nearbyList.length > 0) {
+        parts.push(`<optgroup label="📍 周辺2km以内の山行（新しい順・${nearbyList.length}件）">${nearbyList.map(c => {
+          visibleIds.add(c.trip_id);
+          return renderOption(c, true);
+        }).join('')}</optgroup>`);
+      }
+
+      if ((tokens.length > 0 || showAll) && otherList.length > 0) {
+        parts.push(`<optgroup label="その他の山行（新しい順・${otherList.length}件）">${otherList.map(c => {
+          visibleIds.add(c.trip_id);
+          return renderOption(c, false);
+        }).join('')}</optgroup>`);
+      }
+
+      // 事前に選択されていた山行が周辺2km外でも、選択状態が失われないよう保持
+      if (selectedId && !visibleIds.has(selectedId)) {
+        const selectedCand = allCandidates.find(c => c.trip_id === selectedId);
+        if (selectedCand) {
+          parts.push(`<optgroup label="選択中の山行">${renderOption(selectedCand, selectedCand.isNearby)}</optgroup>`);
+          visibleIds.add(selectedId);
+        }
+      }
+
+      if (tokens.length > 0 && nearbyList.length === 0 && otherList.length === 0) {
+        parts.push(`<option value="" disabled>※ 一致する読込済みの山行がありません</option>`);
+      } else if (tokens.length === 0 && !showAll && nearbyList.length === 0) {
+        parts.push(`<option value="" disabled>※ 周辺2km以内に読込済みの山行なし（検索または「周辺以外も表示」）</option>`);
+      }
+
+      sel.innerHTML = parts.join('');
+      sel.value = visibleIds.has(selectedId) ? selectedId : '';
+
+      if (badgeEl) {
+        if (tokens.length > 0) {
+          badgeEl.textContent = `一致 ${nearbyList.length + otherList.length}件`;
+        } else {
+          badgeEl.textContent = `周辺2km以内 ${nearbyList.length}件`;
+        }
+      }
+    }
+
+    function applyEstimatedDateForSelectedTrip() {
+      const sel = document.getElementById('note-trip-id');
+      const dateInput = document.getElementById('note-observed-date');
+      const hintEl = document.getElementById('note-date-hint');
+      const tripId = sel ? sel.value : '';
+
+      if (!tripId) {
+        if (dateInput) dateInput.value = getTodayJstIso();
+        if (hintEl) hintEl.textContent = '';
+        noteDateAutoRangeLabel = '';
+        return;
+      }
+
+      const lat = parseFloat(document.getElementById('note-lat')?.value);
+      const lng = parseFloat(document.getElementById('note-lng')?.value);
+      const cand = getNoteTripCandidates(lat, lng).find(c => c.trip_id === tripId);
+      if (!cand || !cand.bestExp) {
+        if (hintEl) hintEl.textContent = '';
+        noteDateAutoRangeLabel = '';
+        return;
+      }
+
+      const est = estimateObservedDateForExpedition(cand.bestExp, cand.ratio, cand.hasTrack);
+      if (est.date && dateInput) {
+        dateInput.value = est.date;
+      }
+      if (hintEl) {
+        hintEl.textContent = est.hint;
+      }
+      noteDateAutoRangeLabel = est.rangeLabel;
+    }
+
+    function handleNoteTripSelectionChange() {
+      applyEstimatedDateForSelectedTrip();
+    }
+
+    function handleNoteDateManualInput() {
+      const hintEl = document.getElementById('note-date-hint');
+      if (!hintEl) return;
+      if (noteDateAutoRangeLabel && hintEl.textContent.startsWith('推定')) {
+        hintEl.textContent = `日程: ${noteDateAutoRangeLabel}`;
+      }
+    }
+
+    function refreshNoteTripCandidates() {
+      const sel = document.getElementById('note-trip-id');
+      const prevVal = sel ? sel.value : '';
+      populateNoteTripIdSelect(prevVal);
+    }
+
+    function clearNoteTripSearch() {
+      const input = document.getElementById('note-trip-search');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      refreshNoteTripCandidates();
+    }
+
+    function handleNoteCoordsChange() {
+      noteTripCandidatesCache = null;
+      refreshNoteTripCandidates();
+      const sel = document.getElementById('note-trip-id');
+      if (sel && sel.value) {
+        applyEstimatedDateForSelectedTrip();
+      }
     }
 
     function handleDeleteFieldNote() {
