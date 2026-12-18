@@ -192,7 +192,7 @@
       </div>
     </div>
 
-    <!-- 右側コントロール：公開プレビュー & 2段階モードスイッチ（地図・アーカイブ / 管理者画面） -->
+    <!-- 右側コントロール：公開プレビュー & 2段階モードスイッチ（地図・アーカイブ / 管理画面） -->
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <!-- 公開範囲プレビュー切替 -->
       <button id="btn-public-preview" onclick="togglePublicPreview()" class="hidden md:flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-twv-800 hover:bg-twv-700 text-twv-100 border border-twv-700 transition shrink-0" title="一般公開・新歓用表示のプレビュー切替">
@@ -200,7 +200,7 @@
         <span id="public-preview-label">部内表示</span>
       </button>
 
-      <!-- 2段階モードスイッチ：地図・アーカイブ / 管理者画面 -->
+      <!-- 2段階モードスイッチ：地図・アーカイブ / 管理画面 -->
       <div class="flex items-center bg-twv-950/90 p-0.5 rounded-xl border border-twv-600 shadow-inner shrink-0" role="group" aria-label="アプリモード切替">
         <button id="mode-btn-main" onclick="setAppMode('main')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1.5 transition shrink-0">
           <i data-lucide="map" class="w-3.5 h-3.5"></i>
@@ -208,13 +208,13 @@
         </button>
         <button id="mode-btn-admin" onclick="setAppMode('admin')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1.5 transition shrink-0">
           <i id="mode-btn-admin-icon" data-lucide="lock" class="w-3.5 h-3.5"></i>
-          <span>管理者画面</span>
+          <span>管理画面</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- 統合アクションツールバー（外部公開プレビュー時・管理者画面時は非表示） -->
+  <!-- 統合アクションツールバー（外部公開プレビュー時・管理画面時は非表示） -->
   <div id="action-toolbar" class="bg-white border-b border-slate-200 px-3 sm:px-4 py-1.5 z-20 shrink-0 shadow-2xs">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="hidden lg:flex items-center gap-2 text-xs text-slate-600">
@@ -672,18 +672,18 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- 画面②：管理者画面（マスター項目管理＆master_config.json入出力） -->
+  <!-- 画面②：管理画面（マスター項目管理＆master_config.json入出力） -->
   <!-- ======================================================================= -->
   <div id="admin-workspace" class="hidden flex-1 overflow-y-auto bg-slate-100 p-4 sm:p-6">
     <div class="max-w-6xl mx-auto space-y-6 pb-12">
 
-      <!-- 管理者画面ヘッダーカード -->
+      <!-- 管理画面ヘッダーカード -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div class="flex items-center gap-2 mb-1">
             <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1">
               <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-              管理者画面
+              管理画面
             </span>
             <span class="text-xs text-slate-500 font-mono">master_config.json 管理</span>
           </div>
@@ -1208,7 +1208,7 @@
     </div>
   </div>
 
-  <!-- モーダル⑤：管理者画面 パスコード認証 -->
+  <!-- モーダル⑤：管理画面 パスコード認証 -->
   <div id="admin-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-indigo-700 text-white flex items-center justify-between">
@@ -1831,7 +1831,7 @@
     }
 
     // =========================================================================
-    // 5. 2段階モード切替制御（地図・アーカイブ / 管理者画面）
+    // 5. 2段階モード切替制御（地図・アーカイブ / 管理画面）
     // =========================================================================
     function updateAdminButtonIcon() {
       const icon = document.getElementById('mode-btn-admin-icon');
@@ -1879,7 +1879,7 @@
       sessionStorage.removeItem(ADMIN_SESSION_KEY);
       updateAdminButtonIcon();
       setAppMode('main');
-      showToast('管理者画面をロックしました');
+      showToast('管理画面をロックしました');
     }
 
     function setAppMode(mode) {
@@ -1921,7 +1921,7 @@
         btnPublicPreview.classList.remove('md:flex');
         closeDetailDrawer();
         renderAdminPanel();
-        showToast('管理者画面に切り替えました（マスター項目の追加・削除・並べ替え）');
+        showToast('管理画面に切り替えました（マスター項目の追加・削除・並べ替え）');
       }
 
       lucide.createIcons();
@@ -1959,7 +1959,7 @@
     }
 
     // =========================================================================
-    // 6. 管理者画面 UI描画＆マスター操作ロジック
+    // 6. 管理画面 UI描画＆マスター操作ロジック
     // =========================================================================
     function renderAdminPanel() {
       document.getElementById('admin-count-areas').textContent = `${masterConfig.areas.length}件`;
