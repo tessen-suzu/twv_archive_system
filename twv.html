@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TWV 山行記録アーカイブ＆地図一望システム</title>
+  <title>TWV 山行記録アーカイブマップ</title>
 
   <!-- Google Fonts: Noto Sans JP & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -101,26 +101,31 @@
     }
     #map-workspace .leaflet-right,
     #map-workspace #map-right-controls,
-    #map-workspace #mobile-list-btn {
+    #map-workspace #mobile-list-btn,
+    #map-workspace #detail-toggle-tab {
       transition: right 0.3s ease-in-out, bottom 0.3s ease-in-out;
     }
     #map-focus-bar {
       z-index: 25;
       transition: max-width 0.3s ease-in-out;
     }
-    #detail-reopen-tab {
-      z-index: 25;
+    #detail-toggle-tab {
+      z-index: 31;
       border-radius: 14px 14px 0 0;
       border-bottom-width: 0;
+      bottom: 0;
     }
     @media (max-width: 639px) {
+      #map-workspace.detail-panel-open #detail-toggle-tab {
+        bottom: 52%;
+      }
       #map-workspace.detail-panel-open #map-right-controls,
       #map-workspace.detail-panel-open #mobile-list-btn {
-        bottom: calc(52% + 12px);
+        bottom: calc(52% + 48px);
       }
       #map-workspace.detail-tab-visible #map-right-controls,
       #map-workspace.detail-tab-visible #mobile-list-btn {
-        bottom: 54px;
+        bottom: 52px;
       }
     }
     @media (min-width: 640px) {
@@ -130,10 +135,15 @@
       #detail-drawer.is-open {
         transform: translateX(0);
       }
-      #detail-reopen-tab {
+      #detail-toggle-tab {
         border-radius: 14px 0 0 14px;
         border-bottom-width: 1px;
         border-right-width: 0;
+        bottom: auto;
+        right: 0;
+      }
+      #map-workspace.detail-panel-open #detail-toggle-tab {
+        right: 390px;
       }
       #map-workspace.detail-tab-visible #map-right-controls {
         right: 52px;
@@ -142,18 +152,21 @@
         right: 390px;
       }
       #map-workspace.detail-panel-open #map-right-controls {
-        right: 402px;
+        right: 438px;
       }
       #map-workspace.detail-panel-open #map-focus-bar {
         max-width: calc(100% - 460px);
       }
     }
     @media (min-width: 1280px) {
+      #map-workspace.detail-panel-open #detail-toggle-tab {
+        right: 420px;
+      }
       #map-workspace.detail-panel-open .leaflet-right {
         right: 420px;
       }
       #map-workspace.detail-panel-open #map-right-controls {
-        right: 432px;
+        right: 468px;
       }
       #map-workspace.detail-panel-open #map-focus-bar {
         max-width: calc(100% - 490px);
@@ -179,7 +192,7 @@
       </div>
     </div>
 
-    <!-- 右側コントロール：公開プレビュー & 2段階モードスイッチ（地図・アーカイブ / 管理者画面） -->
+    <!-- 右側コントロール：公開プレビュー & 2段階モードスイッチ（地図・アーカイブ / 管理画面） -->
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <!-- 公開範囲プレビュー切替 -->
       <button id="btn-public-preview" onclick="togglePublicPreview()" class="hidden md:flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-twv-800 hover:bg-twv-700 text-twv-100 border border-twv-700 transition shrink-0" title="一般公開・新歓用表示のプレビュー切替">
@@ -187,7 +200,7 @@
         <span id="public-preview-label">部内表示</span>
       </button>
 
-      <!-- 2段階モードスイッチ：地図・アーカイブ / 管理者画面 -->
+      <!-- 2段階モードスイッチ：地図・アーカイブ / 管理画面 -->
       <div class="flex items-center bg-twv-950/90 p-0.5 rounded-xl border border-twv-600 shadow-inner shrink-0" role="group" aria-label="アプリモード切替">
         <button id="mode-btn-main" onclick="setAppMode('main')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1.5 transition shrink-0">
           <i data-lucide="map" class="w-3.5 h-3.5"></i>
@@ -195,13 +208,13 @@
         </button>
         <button id="mode-btn-admin" onclick="setAppMode('admin')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1.5 transition shrink-0">
           <i id="mode-btn-admin-icon" data-lucide="lock" class="w-3.5 h-3.5"></i>
-          <span>管理者画面</span>
+          <span>管理画面</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- 統合アクションツールバー（外部公開プレビュー時・管理者画面時は非表示） -->
+  <!-- 統合アクションツールバー（外部公開プレビュー時・管理画面時は非表示） -->
   <div id="action-toolbar" class="bg-white border-b border-slate-200 px-3 sm:px-4 py-1.5 z-20 shrink-0 shadow-2xs">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="hidden lg:flex items-center gap-2 text-xs text-slate-600">
@@ -245,8 +258,8 @@
     <!-- 左サイドバー（横断検索・フィルタ＆一覧） -->
     <aside id="sidebar" class="fixed inset-y-14 left-0 w-full sm:w-[410px] bg-white border-r border-slate-200 z-20 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-300 ease-in-out shadow-xl lg:shadow-none">
 
-      <!-- フィルタ操作パネル -->
-      <div class="p-3.5 bg-slate-50 border-b border-slate-200 space-y-2.5 shrink-0 max-h-[58vh] overflow-y-auto">
+      <!-- 検索・絞り込みコントロールバー（常時表示・検索欄全体の折りたたみ対応） -->
+      <div class="px-2.5 py-2 bg-slate-100/90 border-b border-slate-200 shrink-0 space-y-1.5">
         <!-- スマホ用ヘッダー＆公開プレビュー切替 -->
         <div class="flex items-center justify-between lg:hidden pb-1.5 border-b border-slate-200">
           <button onclick="togglePublicPreview()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 flex items-center gap-1">
@@ -258,96 +271,175 @@
           </button>
         </div>
 
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="toggleSearchPanel()" class="flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-twv-800 transition min-w-0" title="検索・絞り込み欄全体を開閉">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-twv-700 shrink-0"></i>
+            <span class="shrink-0">検索・絞り込み</span>
+            <i id="search-panel-chevron" data-lucide="chevron-up" class="w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform"></i>
+          </button>
+          <div class="flex items-center gap-2 text-[11px] text-slate-600 shrink-0">
+            <span>該当 <strong id="result-count" class="text-twv-800 text-xs font-mono">0</strong>件 <span class="text-[10px] text-slate-400">(地点<span id="notes-count">0</span>)</span></span>
+            <button type="button" onclick="resetFilters()" class="text-twv-700 hover:text-twv-900 underline font-medium text-[10px]">リセット</button>
+          </div>
+        </div>
+        <div id="search-collapsed-summary" class="hidden text-[10px] text-slate-500 truncate"></div>
+      </div>
+
+      <!-- フィルタ操作パネル本体（スリムUI・全体折りたたみ可） -->
+      <div id="search-panel-body" class="px-2.5 py-2 bg-slate-50 border-b border-slate-200 space-y-1.5 shrink-0 max-h-[52vh] overflow-y-auto">
         <!-- キーワード検索（通過ピーク サジェスト・ID/座標同定対応） -->
         <div id="keyword-search-wrapper" class="relative">
-          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
           <input type="text" id="filter-keyword" placeholder="計画書ID、山名（通過ピーク）、地点ピン..."
             autocomplete="off"
-            class="w-full pl-9 pr-8 py-1.5 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-twv-600 transition"
+            class="w-full pl-8 pr-7 py-1 bg-white border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-twv-600 transition"
             oninput="handleKeywordInput()" onfocus="handleKeywordInput()">
-          <button id="clear-keyword" onclick="clearKeyword()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          <button id="clear-keyword" onclick="clearKeyword()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
           </button>
           <!-- 同名山・通過ピーク識別用 サジェストドロップダウン -->
           <div id="peak-suggest-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-lg z-30 max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
         </div>
         <!-- 選択中のピーク（座標・IDで厳密に絞り込み中） -->
-        <div id="selected-peak-badge" class="hidden flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg px-2.5 py-1 text-[11px] font-bold">
+        <div id="selected-peak-badge" class="hidden flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 text-amber-900 rounded-md px-2 py-0.5 text-[10px] font-bold">
           <span id="selected-peak-label" class="truncate"></span>
           <button type="button" onclick="clearSelectedPeak()" class="text-amber-700 hover:text-amber-950 shrink-0" title="ピーク指定を解除">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            <i data-lucide="x" class="w-3 h-3"></i>
           </button>
         </div>
 
-        <!-- 年度横断フィルタ（複数選択可） -->
+        <!-- 年度横断フィルタ（直近10年表示・10年以上前は年代別折りたたみ・負荷保護付き） -->
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[11px] font-bold text-slate-600">年度（複数選択可）</span>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="selectAllYears()" class="text-[10px] text-twv-700 hover:underline font-medium">全年度選択</button>
-              <button type="button" onclick="clearAllYears()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium">全解除</button>
+          <div class="flex items-center justify-between gap-1 mb-0.5 flex-wrap">
+            <span class="text-[10px] font-bold text-slate-600">年度</span>
+            <div class="flex items-center gap-1 flex-wrap">
+              <button type="button" onclick="selectRecentYears(3)" class="px-1.5 py-0.2 rounded bg-twv-50 hover:bg-twv-100 text-twv-800 border border-twv-200 text-[10px] font-bold transition" title="直近3年度を表示（標準）">直近3年</button>
+              <button type="button" onclick="selectRecentYears(5)" class="px-1.5 py-0.2 rounded bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition" title="直近5年度を表示">直近5年</button>
+              <button type="button" onclick="selectRecentYears(10)" class="px-1.5 py-0.2 rounded bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition" title="直近10年度を表示">直近10年</button>
+              <button type="button" onclick="clearAllYears()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium ml-0.5">全解除</button>
             </div>
           </div>
-          <div id="year-filter-chips" class="flex flex-wrap gap-1.5"></div>
+          <div id="year-filter-chips" class="flex flex-wrap gap-1"></div>
+
+          <!-- 10年以上前の年度（データ蓄積時に自動で年代別アコーディオン表示） -->
+          <div id="older-years-section" class="hidden mt-1">
+            <button type="button" id="older-years-toggle-btn" onclick="toggleOlderYearsSection()"
+              class="w-full flex items-center justify-between px-2 py-0.5 rounded-md bg-white hover:bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-600 transition">
+              <span id="older-years-toggle-label" class="flex items-center gap-1.5"></span>
+              <i id="older-years-chevron" data-lucide="chevron-down" class="w-3 h-3 text-slate-400 transition-transform"></i>
+            </button>
+            <div id="older-years-body" class="hidden mt-1 p-1.5 rounded-md bg-white border border-slate-200 space-y-1.5 max-h-40 overflow-y-auto">
+              <div id="older-years-decades" class="space-y-1.5"></div>
+              <div class="pt-1 border-t border-slate-100 flex items-center justify-between text-[10px]">
+                <span class="text-slate-400">年代単位や個別の年度を選択</span>
+                <button type="button" onclick="selectAllYearsGuarded()" class="text-amber-700 hover:text-amber-900 font-bold hover:underline">全年度を選択（確認あり）</button>
+              </div>
+            </div>
+          </div>
         </div>
 
+        <!-- 時期・年月フィルタ（月複数選択＆年代→年＋月の別個指定・折りたたみ対応） -->
+        <div class="bg-white border border-slate-200 rounded-md px-2 py-1">
+          <button type="button" onclick="togglePeriodSection()" class="w-full flex items-center justify-between gap-1.5 text-left">
+            <span class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 min-w-0">
+              <i data-lucide="calendar-range" class="w-3 h-3 text-twv-700 shrink-0"></i>
+              <span class="shrink-0">時期・年月</span>
+              <span id="period-filter-summary" class="text-[10px] font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 truncate">全月</span>
+            </span>
+            <i id="period-section-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform"></i>
+          </button>
+
+          <div id="period-section-body" class="hidden pt-1.5 mt-1 border-t border-slate-100 space-y-2">
+            <!-- 実施月（複数選択可） -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold text-slate-500">実施月（年度横断・複数選択）</span>
+                <div class="flex items-center gap-1.5 text-[10px]">
+                  <button type="button" onclick="selectAllMonths()" class="text-twv-700 font-semibold hover:underline">全選択</button>
+                  <button type="button" onclick="clearAllMonths()" class="text-slate-500 hover:text-slate-800 hover:underline">全解除</button>
+                </div>
+              </div>
+              <div id="month-filter-chips" class="grid grid-cols-6 gap-1"></div>
+            </div>
+
+            <!-- 年月範囲指定（年代 → 年 ＋ 月 の別個指定） -->
+            <div class="space-y-1.5 pt-1.5 border-t border-dashed border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-500">年月範囲（年代 → 年 ＋ 月）</span>
+                <button type="button" id="clear-ym-range-btn" onclick="clearYearMonthRange()" class="hidden text-[10px] text-rose-600 hover:underline font-semibold">期間クリア</button>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-slate-500 w-7 shrink-0">開始</span>
+                  <select id="filter-ym-start-decade" onchange="handleYmDecadeChange('start')" class="flex-1 min-w-0 px-1 py-0.5 bg-slate-50 border border-slate-300 rounded text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-1 focus:ring-twv-600">
+                    <option value="">年代</option>
+                  </select>
+                  <select id="filter-ym-start-year" onchange="handleYmPartChange('start')" disabled class="flex-1 min-w-0 px-1 py-0.5 bg-slate-50 border border-slate-300 rounded text-[11px] font-mono text-slate-700 disabled:opacity-45 focus:outline-none focus:ring-1 focus:ring-twv-600">
+                    <option value="">年</option>
+                  </select>
+                  <select id="filter-ym-start-month" onchange="handleYmPartChange('start')" disabled class="w-14 shrink-0 px-1 py-0.5 bg-slate-50 border border-slate-300 rounded text-[11px] font-mono text-slate-700 disabled:opacity-45 focus:outline-none focus:ring-1 focus:ring-twv-600">
+                    <option value="">月</option>
+                  </select>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-slate-500 w-7 shrink-0">終了</span>
+                  <select id="filter-ym-end-decade" onchange="handleYmDecadeChange('end')" class="flex-1 min-w-0 px-1 py-0.5 bg-slate-50 border border-slate-300 rounded text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-1 focus:ring-twv-600">
+                    <option value="">年代</option>
+                  </select>
+                  <select id="filter-ym-end-year" onchange="handleYmPartChange('end')" disabled class="flex-1 min-w-0 px-1 py-0.5 bg-slate-50 border border-slate-300 rounded text-[11px] font-mono text-slate-700 disabled:opacity-45 focus:outline-none focus:ring-1 focus:ring-twv-600">
+                    <option value="">年</option>
+                  </select>
+                  <select id="filter-ym-end-month" onchange="handleYmPartChange('end')" disabled class="w-14 shrink-0 px-1 py-0.5 bg-slate-50 border border-slate-300 rounded text-[11px] font-mono text-slate-700 disabled:opacity-45 focus:outline-none focus:ring-1 focus:ring-twv-600">
+                    <option value="">月</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
         <!-- 山行形態横断フィルタ（複数選択可） -->
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[11px] font-bold text-slate-600">山行形態（複数選択可）</span>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="selectAllCategories()" class="text-[10px] text-twv-700 hover:underline font-medium">全形態選択</button>
+          <div class="flex items-center justify-between mb-0.5">
+            <span class="text-[10px] font-bold text-slate-600">山行形態</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="selectAllCategories()" class="text-[10px] text-twv-700 hover:underline font-medium">全選択</button>
               <button type="button" onclick="clearAllCategories()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium">全解除</button>
             </div>
           </div>
-          <div id="category-filter-chips" class="flex flex-wrap gap-1.5"></div>
+          <div id="category-filter-chips" class="flex flex-wrap gap-1"></div>
         </div>
+        
+        <!-- 企画種別横断フィルタ（折りたたみ対応・山行形態に応じた優先表示＆色分け） -->
+        <div class="bg-white border border-slate-200 rounded-md px-2 py-1">
+          <button type="button" onclick="toggleCampTypeSection()" class="w-full flex items-center justify-between gap-1.5 text-left">
+            <span class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 min-w-0">
+              <i data-lucide="flag" class="w-3 h-3 text-twv-700 shrink-0"></i>
+              <span class="shrink-0">企画種別</span>
+              <span id="camptype-filter-summary" class="text-[10px] font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 truncate">全選択</span>
+            </span>
+            <i id="camptype-section-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform"></i>
+          </button>
 
-        <!-- 企画種別横断フィルタ（複数選択可・山行形態に応じた優先表示） -->
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[11px] font-bold text-slate-600">企画種別（複数選択可）</span>
-            <div class="flex items-center gap-2">
+          <div id="camptype-section-body" class="hidden pt-1.5 mt-1 border-t border-slate-100 space-y-1">
+            <div class="flex items-center justify-end gap-1.5">
               <button type="button" id="toggle-other-camptypes-btn" onclick="toggleOtherCampTypes()" class="hidden text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium"></button>
-              <button type="button" onclick="selectAllCampTypes()" class="text-[10px] text-twv-700 hover:underline font-medium">全種別選択</button>
+              <button type="button" onclick="selectAllCampTypes()" class="text-[10px] text-twv-700 hover:underline font-medium">全選択</button>
               <button type="button" onclick="clearAllCampTypes()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium">全解除</button>
             </div>
-          </div>
-          <div id="camptype-filter-chips" class="flex flex-wrap gap-1.5"></div>
-          <div id="camptype-other-chips" class="hidden flex flex-wrap gap-1.5 mt-1.5 pt-1.5 border-t border-dashed border-slate-200"></div>
-        </div>
-
-        <!-- 入山地域 & 地点ピン種別フィルタ & レイヤー表示切替 -->
-        <div class="grid grid-cols-2 gap-2 pt-0.5">
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">入山地域</label>
-            <select id="filter-area" onchange="applyFilters()" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-twv-600">
-              <option value="all">すべての地域</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">地点ピン種別</label>
-            <select id="filter-pin-type" onchange="applyFilters()" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-twv-600">
-              <option value="all">すべての地点ピン</option>
-            </select>
+            <div id="camptype-filter-chips" class="flex flex-wrap gap-1"></div>
+            <div id="camptype-other-chips" class="hidden flex flex-wrap gap-1 mt-1 pt-1 border-t border-dashed border-slate-200"></div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
-          <label class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1 cursor-pointer hover:bg-slate-50 select-none">
-            <input type="checkbox" id="toggle-fieldnotes-layer" checked onchange="applyFilters()" class="accent-twv-700 rounded">
-            <span class="text-[11px] font-semibold text-slate-700">地点ピン表示</span>
-          </label>
-          <label class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1 cursor-pointer hover:bg-slate-50 select-none">
-            <input type="checkbox" id="toggle-gsi-peaks" checked onchange="updateZoomPeaks()" class="accent-twv-700 rounded">
-            <span class="text-[11px] font-semibold text-slate-700">山頂・標高点ピン</span>
-          </label>
-        </div>
-
-        <!-- 該当件数 & リセット -->
-        <div class="flex items-center justify-between pt-1 border-t border-slate-200/80 text-xs text-slate-600">
-          <span>該当山行: <strong id="result-count" class="text-twv-800 text-sm">0</strong> 件 <span class="text-[11px] text-slate-400">(地点ピン <span id="notes-count">0</span>件)</span></span>
-          <button onclick="resetFilters()" class="text-twv-700 hover:text-twv-900 underline font-medium text-[11px]">条件リセット</button>
+        <!-- 入山地域 & 地点ピン種別フィルタ（コンパクト1行配置） -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <select id="filter-area" onchange="applyFilters()" aria-label="入山地域で絞り込み" class="w-full py-1 px-2 bg-white border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-twv-600">
+            <option value="all">すべての地域</option>
+          </select>
+          <select id="filter-pin-type" onchange="applyFilters()" aria-label="地点ピン種別で絞り込み" class="w-full py-1 px-2 bg-white border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-twv-600">
+            <option value="all">すべての地点ピン</option>
+          </select>
         </div>
       </div>
 
@@ -365,12 +457,29 @@
         <span>山行一覧 (<span id="mobile-count">0</span>)</span>
       </button>
 
-      <!-- 右下：全体表示ボタン＆折りたたみ可能な凡例タブ -->
-      <div id="map-right-controls" class="absolute bottom-6 right-3 z-20 flex flex-col items-end gap-2 pointer-events-none">
-        <button onclick="fitAllFeatures()" class="pointer-events-auto bg-white/95 hover:bg-white text-slate-700 px-3 py-1.5 rounded-lg shadow-md border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition">
-          <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-twv-700"></i>
-          <span>全体を表示</span>
-        </button>
+      <!-- 右下：地域を表示プルダウン・ピン表示レイヤー切替・折りたたみ凡例 -->
+      <div id="map-right-controls" class="absolute bottom-6 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-none">
+        <!-- 地域を表示プルダウン -->
+        <div class="pointer-events-auto bg-white/95 hover:bg-white rounded-lg shadow-md border border-slate-200 px-2.5 py-1.5 flex items-center gap-1.5 transition">
+          <i data-lucide="map-pinned" class="w-3.5 h-3.5 text-twv-700 shrink-0"></i>
+          <select id="map-area-zoom-select" onchange="handleAreaZoomSelect(this.value)" aria-label="地域を表示"
+            class="bg-transparent text-slate-700 text-xs font-semibold focus:outline-none cursor-pointer max-w-[185px]">
+            <option value="">地域を表示...</option>
+          </select>
+        </div>
+
+        <!-- 地図ピン表示切替（検索機能から分離） -->
+        <div class="pointer-events-auto bg-white/95 rounded-lg shadow-md border border-slate-200 px-2.5 py-1.5 flex items-center gap-2.5 text-[11px] font-semibold text-slate-700">
+          <label class="flex items-center gap-1 cursor-pointer select-none hover:text-twv-800">
+            <input type="checkbox" id="toggle-fieldnotes-layer" checked onchange="applyFilters()" class="accent-twv-700 rounded">
+            <span>地点ピン</span>
+          </label>
+          <span class="w-px h-3.5 bg-slate-200"></span>
+          <label class="flex items-center gap-1 cursor-pointer select-none hover:text-twv-800">
+            <input type="checkbox" id="toggle-gsi-peaks" checked onchange="updateZoomPeaks()" class="accent-twv-700 rounded">
+            <span>山頂・標高点</span>
+          </label>
+        </div>
 
         <!-- 凡例開閉コンテナ -->
         <div id="map-legend-wrapper" class="pointer-events-auto flex flex-col items-end">
@@ -402,13 +511,10 @@
         </div>
       </div>
 
-      <!-- 選択中・強調表示ルート操作バー（重なりルート区別・単独表示・詳細パネル開閉用） -->
+      <!-- 選択中・強調表示ルート操作バー（重なりルート区別・単独表示用） -->
       <div id="map-focus-bar" class="hidden absolute top-3 left-3 z-[25] bg-white/95 border border-twv-300 shadow-lg rounded-xl px-3 py-2 flex items-center gap-1.5 sm:gap-2 text-xs max-w-[calc(100%-5.5rem)]">
         <span id="map-focus-dot" class="w-2.5 h-2.5 rounded-full shrink-0 bg-twv-600"></span>
         <span id="map-focus-label" class="font-bold text-slate-800 truncate"></span>
-        <button type="button" id="map-focus-toggle-detail-btn" onclick="toggleDetailPanelCollapse()" class="px-2 py-0.5 rounded-md text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition shrink-0">
-          詳細を隠す
-        </button>
         <button type="button" id="map-focus-isolate-btn" onclick="toggleIsolateActiveRoute()" class="px-2 py-0.5 rounded-md text-[11px] font-bold border border-twv-300 bg-twv-50 text-twv-800 hover:bg-twv-100 transition shrink-0">
           他ルートを隠す
         </button>
@@ -417,23 +523,32 @@
         </button>
       </div>
 
-      <!-- 詳細パネルを一時的に隠している時の再表示タブ（PC: 右端中央 / スマホ: 下端中央） -->
-      <button type="button" id="detail-reopen-tab" onclick="toggleDetailPanelCollapse()"
-        class="hidden absolute bottom-0 left-1/2 -translate-x-1/2 sm:bottom-auto sm:left-auto sm:translate-x-0 sm:right-0 sm:top-1/2 sm:-translate-y-1/2 z-[25] bg-twv-800 hover:brightness-110 text-white shadow-xl border-2 border-white/25 px-4 py-2 sm:px-2.5 sm:py-4 flex items-center sm:flex-col gap-1.5 text-xs font-bold transition"
-        title="山行詳細パネルを再表示">
-        <i data-lucide="chevron-up" class="w-4 h-4 text-white/90 sm:hidden"></i>
-        <i data-lucide="panel-right-open" class="w-4 h-4 text-white/90 hidden sm:block"></i>
-        <span class="sm:hidden">詳細を再表示</span>
-        <span class="hidden sm:inline" style="writing-mode: vertical-rl; letter-spacing: 0.12em;">詳細を再表示</span>
-      </button>
-
       <!-- 地図クリック座標取得バナー -->
       <div id="picking-banner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-amber-600 text-white px-4 py-2.5 rounded-full shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold border border-amber-400">
         <i data-lucide="crosshair" class="w-4 h-4 animate-spin"></i>
         <span id="picking-banner-text">地図上の任意の地点をクリックしてください</span>
         <button onclick="cancelLocationPicking()" class="bg-amber-900 hover:bg-amber-950 px-2.5 py-0.5 rounded-full text-xs">キャンセル</button>
       </div>
+
+      <!-- 大量ヒット時の描画保護バナー（過度な負荷防止） -->
+      <div id="map-overload-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[26] bg-amber-50/95 text-amber-950 border border-amber-300 shadow-xl rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 text-xs max-w-[92%] sm:max-w-lg">
+        <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0"></i>
+        <span id="map-overload-text" class="leading-snug font-medium"></span>
+        <button type="button" onclick="forceRenderAllFilteredRoutes()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold shrink-0 transition">
+          全ルート描画
+        </button>
+      </div>
     </main>
+
+    <!-- 詳細パネル左側 統一開閉ハンドルタブ（「詳細を隠す」↔「詳細を見る」を同一位置に統一） -->
+    <button type="button" id="detail-toggle-tab" onclick="toggleDetailPanelCollapse()"
+      class="hidden absolute left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:top-1/2 sm:-translate-y-1/2 bg-twv-800 hover:brightness-110 text-white shadow-xl border-2 border-white/25 px-4 py-1.5 sm:px-2 sm:py-3.5 flex items-center sm:flex-col gap-1.5 text-xs font-bold"
+      title="山行詳細パネルの開閉">
+      <i id="detail-toggle-icon-mobile" data-lucide="chevron-down" class="w-4 h-4 text-white/95 sm:hidden"></i>
+      <i id="detail-toggle-icon-desktop" data-lucide="chevron-right" class="w-4 h-4 text-white/95 hidden sm:block"></i>
+      <span id="detail-toggle-label-mobile" class="sm:hidden">詳細を隠す</span>
+      <span id="detail-toggle-label-desktop" class="hidden sm:inline" style="writing-mode: vertical-rl; letter-spacing: 0.12em;">詳細を隠す</span>
+    </button>
 
     <!-- 右詳細パネル（ノンモーダル：開いたまま地図操作可能 / スマホは下半分ボトムシート） -->
     <section id="detail-drawer" class="absolute inset-x-0 bottom-0 h-[52%] sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:h-full sm:w-[390px] xl:w-[420px] bg-white shadow-2xl z-30 transition-transform duration-300 ease-in-out flex flex-col rounded-t-2xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-slate-200 overflow-hidden">
@@ -448,10 +563,6 @@
           <button id="detail-edit-btn" onclick="openEditExpeditionModal()" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-900 border border-white/50 rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs transition">
             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
             <span>編集</span>
-          </button>
-          <button type="button" onclick="toggleDetailPanelCollapse()" class="p-1.5 bg-black/25 hover:bg-black/40 border border-white/20 rounded-lg text-white transition" title="詳細パネルを一時的に隠して地図を広く見る">
-            <i data-lucide="panel-right-close" class="w-4 h-4 hidden sm:block"></i>
-            <i data-lucide="chevron-down" class="w-4 h-4 sm:hidden"></i>
           </button>
           <button type="button" onclick="closeDetailDrawer()" class="p-1.5 bg-black/25 hover:bg-black/40 border border-white/20 rounded-lg text-white transition" title="選択を解除して閉じる (Esc)">
             <i data-lucide="x" class="w-4 h-4"></i>
@@ -561,18 +672,18 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- 画面②：管理者画面（マスター項目管理＆master_config.json入出力） -->
+  <!-- 画面②：管理画面（マスター項目管理＆master_config.json入出力） -->
   <!-- ======================================================================= -->
   <div id="admin-workspace" class="hidden flex-1 overflow-y-auto bg-slate-100 p-4 sm:p-6">
     <div class="max-w-6xl mx-auto space-y-6 pb-12">
 
-      <!-- 管理者画面ヘッダーカード -->
+      <!-- 管理画面ヘッダーカード -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div class="flex items-center gap-2 mb-1">
             <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1">
               <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-              管理者画面
+              管理画面
             </span>
             <span class="text-xs text-slate-500 font-mono">master_config.json 管理</span>
           </div>
@@ -1097,7 +1208,7 @@
     </div>
   </div>
 
-  <!-- モーダル⑤：管理者画面 パスコード認証 -->
+  <!-- モーダル⑤：管理画面 パスコード認証 -->
   <div id="admin-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-indigo-700 text-white flex items-center justify-between">
@@ -1127,6 +1238,32 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- モーダル⑥：広範囲検索・大量年度読み込み 確認ダイアログ（過度な負荷防止） -->
+  <div id="heavy-load-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-amber-600 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-100"></i>
+          <h3 class="font-bold text-sm sm:text-base">広範囲のデータ読み込み確認</h3>
+        </div>
+        <button type="button" onclick="cancelHeavyLoadModal()" class="text-amber-100 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
+        <p id="heavy-load-message" class="leading-relaxed"></p>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-1">
+          <div class="font-bold">動作を軽く保つヒント</div>
+          <p class="leading-relaxed">必要な年代のみ展開して選択するか、「直近5年」「直近10年」「入山地域」「月指定」を組み合わせると快適に検索できます。</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="cancelHeavyLoadModal()" class="px-3.5 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-xs font-semibold">キャンセル</button>
+          <button type="button" onclick="confirmHeavyLoadModal()" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-sm">このまま読み込む</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1303,7 +1440,12 @@
     const ADMIN_SESSION_KEY = 'twv_admin_unlocked_v1';
     const ADMIN_PASSCODE = 'twv-admin';
     const RECORD_PAGE_SIZE = 80;
-    const DEFAULT_INITIAL_YEAR_COUNT = 2;
+    const DEFAULT_INITIAL_YEAR_COUNT = 3;
+    const RECENT_VISIBLE_YEAR_SPAN = 10;
+    const HEAVY_LOAD_YEAR_THRESHOLD = 11;
+    const HEAVY_LOAD_RECORD_THRESHOLD = 800;
+    const MAX_AUTO_RENDER_ROUTES = 600;
+    const DEFAULT_MAP_BOUNDS = [[34.2, 135.2], [38.0, 140.8]]; // 近畿・中部〜南東北（標準ズーム7相当）
     const DEFAULT_JUMP_SPLIT_KM = 3;
 
     /**
@@ -1334,8 +1476,17 @@
     let selectedYears = new Set();
     let selectedCategories = new Set();
     let selectedCampTypes = new Set();
+    let selectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    let filterYmStart = '';
+    let filterYmEnd = '';
     let filtersInitialized = false;
     let showOtherCampTypes = false;
+    let isSearchPanelCollapsed = false;
+    let isOlderYearsExpanded = false;
+    let isCampTypeSectionExpanded = false;
+    let isPeriodSectionExpanded = false;
+    let forceRenderHeavyRoutes = false;
+    let pendingHeavyLoadAction = null;
     let selectedPeak = null;
     let currentDetailRecordId = null;
     let hoveredRecordId = null;
@@ -1371,7 +1522,7 @@
     });
 
     const map = L.map('map', {
-      center: [36.55, 138.65],
+      center: [36.1, 138.0],
       zoom: 7,
       layers: [gsiStd],
       zoomControl: false,
@@ -1628,6 +1779,19 @@
         noteTypeSel.innerHTML = masterConfig.pinTypes.map(p => `<option value="${p.name}">${p.emoji} ${p.name}</option>`).join('');
         if (masterConfig.pinTypes.some(p => p.name === prev)) noteTypeSel.value = prev;
       }
+
+      const mapAreaZoomSel = document.getElementById('map-area-zoom-select');
+      if (mapAreaZoomSel) {
+        const areaOptions = masterConfig.areas
+          .map(a => `<option value="${escapeAttr(a)}">${a}</option>`)
+          .join('');
+        mapAreaZoomSel.innerHTML = `
+          <option value="">地域を表示...</option>
+          <option value="__default__">標準表示（近畿・中部〜南東北）</option>
+          <optgroup label="入山地域へズーム">${areaOptions}</optgroup>
+        `;
+        mapAreaZoomSel.value = '';
+      }
     }
 
     function renderMapLegend() {
@@ -1667,7 +1831,7 @@
     }
 
     // =========================================================================
-    // 5. 2段階モード切替制御（地図・アーカイブ / 管理者画面）
+    // 5. 2段階モード切替制御（地図・アーカイブ / 管理画面）
     // =========================================================================
     function updateAdminButtonIcon() {
       const icon = document.getElementById('mode-btn-admin-icon');
@@ -1715,7 +1879,7 @@
       sessionStorage.removeItem(ADMIN_SESSION_KEY);
       updateAdminButtonIcon();
       setAppMode('main');
-      showToast('管理者画面をロックしました');
+      showToast('管理画面をロックしました');
     }
 
     function setAppMode(mode) {
@@ -1757,7 +1921,7 @@
         btnPublicPreview.classList.remove('md:flex');
         closeDetailDrawer();
         renderAdminPanel();
-        showToast('管理者画面に切り替えました（マスター項目の追加・削除・並べ替え）');
+        showToast('管理画面に切り替えました（マスター項目の追加・削除・並べ替え）');
       }
 
       lucide.createIcons();
@@ -1795,7 +1959,7 @@
     }
 
     // =========================================================================
-    // 6. 管理者画面 UI描画＆マスター操作ロジック
+    // 6. 管理画面 UI描画＆マスター操作ロジック
     // =========================================================================
     function renderAdminPanel() {
       document.getElementById('admin-count-areas').textContent = `${masterConfig.areas.length}件`;
@@ -2237,7 +2401,7 @@
       renderMapLegend();
       rebuildFilterControls();
       applyFilters();
-      fitAllFeatures();
+      resetToDefaultMapView();
     }
 
     function parseExpeditionsFromGeoJSON(geojson) {
@@ -2372,8 +2536,7 @@
         if (years.length > 0) filtersInitialized = true;
       }
 
-      const yearContainer = document.getElementById('year-filter-chips');
-      yearContainer.innerHTML = years.map(y => {
+      const renderYearChip = y => {
         const active = selectedYears.has(y);
         const isLoaded = loadedYears.has(y) || !expeditionsManifest;
         const isLoading = loadingYears.has(y);
@@ -2391,7 +2554,7 @@
               : `${count}件`;
         return `
           <button type="button" onclick="toggleYearFilter(${y})" title="${y}年度（${statusHint}）"
-            class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border transition inline-flex items-center gap-1 ${
+            class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border transition inline-flex items-center gap-1 ${
               active
                 ? 'bg-twv-700 text-white border-twv-700 shadow-2xs'
                 : isLoaded
@@ -2404,14 +2567,69 @@
             ${isDirty ? `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" title="未出力の変更あり"></span>` : ''}
           </button>
         `;
-      }).join('');
+      };
+
+      const latestYear = years.length > 0 ? years[0] : new Date().getFullYear();
+      const recentCutoff = latestYear - (RECENT_VISIBLE_YEAR_SPAN - 1);
+      const recentYears = years.filter(y => y >= recentCutoff);
+      const olderYears = years.filter(y => y < recentCutoff);
+
+      const yearContainer = document.getElementById('year-filter-chips');
+      yearContainer.innerHTML = recentYears.map(renderYearChip).join('');
+
+      const olderSection = document.getElementById('older-years-section');
+      const olderLabel = document.getElementById('older-years-toggle-label');
+      const olderBody = document.getElementById('older-years-body');
+      const olderDecadesEl = document.getElementById('older-years-decades');
+      const olderChev = document.getElementById('older-years-chevron');
+      if (olderSection && olderLabel && olderBody && olderDecadesEl) {
+        if (olderYears.length > 0) {
+          olderSection.classList.remove('hidden');
+          const olderSelectedCount = olderYears.filter(y => selectedYears.has(y)).length;
+          const oldestY = olderYears[olderYears.length - 1];
+          const newestOldY = olderYears[0];
+          olderLabel.innerHTML = `
+            <span>10年以上前（${oldestY}〜${newestOldY}年度 / ${olderYears.length}年度）</span>
+            ${olderSelectedCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-twv-700 text-white text-[10px] font-mono">${olderSelectedCount}選択中</span>` : ''}
+          `;
+          olderBody.classList.toggle('hidden', !isOlderYearsExpanded);
+          if (olderChev) olderChev.classList.toggle('rotate-180', isOlderYearsExpanded);
+
+          // 年代別グループ化（2010年代・2000年代・1990年代...）
+          const decadeMap = new Map();
+          olderYears.forEach(y => {
+            const dec = Math.floor(y / 10) * 10;
+            if (!decadeMap.has(dec)) decadeMap.set(dec, []);
+            decadeMap.get(dec).push(y);
+          });
+          olderDecadesEl.innerHTML = Array.from(decadeMap.entries()).map(([dec, decYears]) => {
+            const allInDecSelected = decYears.every(y => selectedYears.has(y));
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[10px]">
+                  <span class="font-bold text-slate-600">${dec}年代（${decYears.length}年度）</span>
+                  <button type="button" onclick="toggleDecadeYears(${dec})" class="text-twv-700 hover:underline font-semibold">
+                    ${allInDecSelected ? 'この年代を解除' : 'この年代を選択'}
+                  </button>
+                </div>
+                <div class="flex flex-wrap gap-1">${decYears.map(renderYearChip).join('')}</div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          olderSection.classList.add('hidden');
+        }
+      }
+
+      // 時期・年月フィルタUIの描画
+      renderPeriodFilterUI();
 
       const catContainer = document.getElementById('category-filter-chips');
       catContainer.innerHTML = masterConfig.categories.map(cat => {
         const active = selectedCategories.has(cat.name);
         return `
           <button type="button" onclick="toggleCategoryFilter('${cat.name}')"
-            class="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 ${
+            class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition flex items-center gap-1 ${
               active
                 ? 'bg-slate-800 text-white border-slate-800 shadow-2xs'
                 : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
@@ -2476,7 +2694,7 @@
         return `
           <button type="button" onclick="toggleCampTypeFilter('${safeCt}')"
             style="${activeStyle}"
-            class="px-2 py-0.5 rounded-md text-[11px] font-semibold border transition flex items-center gap-1 ${
+            class="px-1.5 py-0.5 rounded text-[10px] font-semibold border transition flex items-center gap-1 ${
               active
                 ? 'text-white shadow-2xs hover:brightness-110'
                 : (isOther ? 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100')
@@ -2502,12 +2720,108 @@
         otherContainer.innerHTML = '';
       }
 
+      // 企画種別の折りたたみ状態＆サマリー更新
+      const campBody = document.getElementById('camptype-section-body');
+      const campChev = document.getElementById('camptype-section-chevron');
+      const campSummary = document.getElementById('camptype-filter-summary');
+      if (campBody) campBody.classList.toggle('hidden', !isCampTypeSectionExpanded);
+      if (campChev) campChev.classList.toggle('rotate-180', isCampTypeSectionExpanded);
+      if (campSummary) {
+        const totalCt = masterConfig.campTypes.length;
+        const selectedCt = masterConfig.campTypes.filter(ct => selectedCampTypes.has(ct)).length;
+        if (selectedCt === totalCt) {
+          campSummary.textContent = '全選択';
+          campSummary.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 truncate';
+        } else if (selectedCt === 0) {
+          campSummary.textContent = '未選択';
+          campSummary.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 truncate';
+        } else if (selectedCt <= 2) {
+          const names = masterConfig.campTypes.filter(ct => selectedCampTypes.has(ct)).join('・');
+          campSummary.textContent = names;
+          campSummary.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-twv-100 text-twv-900 truncate';
+        } else {
+          campSummary.textContent = `${selectedCt}/${totalCt}件選択中`;
+          campSummary.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-twv-100 text-twv-900 truncate';
+        }
+      }
+
       const areaSelect = document.getElementById('filter-area');
       const prevArea = areaSelect.value;
       const areas = Array.from(new Set([...masterConfig.areas, ...expeditions.map(e => e.area).filter(Boolean)]));
       areaSelect.innerHTML = `<option value="all">すべての地域</option>` +
         areas.map(a => `<option value="${a}">${a}</option>`).join('');
       if (areas.includes(prevArea)) areaSelect.value = prevArea;
+      lucide.createIcons();
+    }
+
+    function estimateYearSetRecordCount(yearSet) {
+      let total = 0;
+      yearSet.forEach(y => {
+        if (loadedYears.has(y) || !expeditionsManifest) {
+          total += expeditions.filter(e => Number(e.fiscal_year) === y).length;
+        } else {
+          const entry = getManifestYearEntry(y);
+          total += entry ? Number(entry.count || 0) : 0;
+        }
+      });
+      return total;
+    }
+
+    function openHeavyLoadModal(message, onConfirm) {
+      pendingHeavyLoadAction = onConfirm;
+      const msgEl = document.getElementById('heavy-load-message');
+      if (msgEl) msgEl.textContent = message;
+      document.getElementById('heavy-load-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function cancelHeavyLoadModal() {
+      pendingHeavyLoadAction = null;
+      document.getElementById('heavy-load-modal').classList.add('hidden');
+    }
+
+    async function confirmHeavyLoadModal() {
+      const action = pendingHeavyLoadAction;
+      cancelHeavyLoadModal();
+      if (typeof action === 'function') {
+        await action();
+      }
+    }
+
+    async function executeYearSelection(targetYearSet, toastMsg = '') {
+      selectedYears = new Set(targetYearSet);
+      if (expeditionsManifest) {
+        const unloaded = Array.from(selectedYears).filter(y => !loadedYears.has(y));
+        if (unloaded.length > 0) {
+          await loadYearsData(unloaded);
+          syncMasterFromLoadedData();
+          syncMasterDrivenSelects();
+          renderMapLegend();
+        }
+      }
+      rebuildFilterControls();
+      applyFilters();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    async function requestYearSelection(targetYears, replaceExisting = true, toastMsg = '') {
+      const nextSet = replaceExisting
+        ? new Set(targetYears.map(Number))
+        : new Set([...Array.from(selectedYears), ...targetYears.map(Number)]);
+      const unloadedCount = expeditionsManifest
+        ? Array.from(nextSet).filter(y => !loadedYears.has(y)).length
+        : 0;
+      const estRecords = estimateYearSetRecordCount(nextSet);
+
+      if (nextSet.size >= HEAVY_LOAD_YEAR_THRESHOLD || estRecords >= HEAVY_LOAD_RECORD_THRESHOLD) {
+        const loadPart = unloadedCount > 0 ? `（うち未読込 ${unloadedCount} 年度を新規取得）` : '';
+        openHeavyLoadModal(
+          `この操作では ${nextSet.size} 年度分・推定 約 ${estRecords.toLocaleString()} 件の山行を対象とします${loadPart}。広範囲の一括表示は読み込みや描画に負荷がかかる場合があります。このまま実行しますか？`,
+          () => executeYearSelection(nextSet, toastMsg)
+        );
+        return;
+      }
+      await executeYearSelection(nextSet, toastMsg);
     }
 
     async function toggleYearFilter(year) {
@@ -2518,36 +2832,320 @@
         applyFilters();
         return;
       }
-      selectedYears.add(year);
-      if (expeditionsManifest && !loadedYears.has(year)) {
-        await loadYearsData([year]);
-        syncMasterFromLoadedData();
-        syncMasterDrivenSelects();
-        renderMapLegend();
-      }
-      rebuildFilterControls();
-      applyFilters();
+      await requestYearSelection([year], false);
     }
 
-    async function selectAllYears() {
+    async function selectRecentYears(count) {
       const allYears = getAllKnownYears();
-      allYears.forEach(y => selectedYears.add(y));
-      if (expeditionsManifest) {
-        const unloaded = allYears.filter(y => !loadedYears.has(y));
-        if (unloaded.length > 0) {
-          await loadYearsData(unloaded);
-          syncMasterFromLoadedData();
-          syncMasterDrivenSelects();
-          renderMapLegend();
-        }
+      const target = allYears.slice(0, count);
+      if (target.length === 0) return;
+      const actualLabel = target.length < count
+        ? `直近${target.length}年度（登録済み全${target.length}年度）を選択しました`
+        : `直近${count}年度（${target[target.length - 1]}〜${target[0]}年度）を選択しました`;
+      await requestYearSelection(target, true, actualLabel);
+    }
+
+    async function selectAllYearsGuarded() {
+      const allYears = getAllKnownYears();
+      await requestYearSelection(allYears, true, `全${allYears.length}年度を選択しました`);
+    }
+
+    async function toggleDecadeYears(decadeStart) {
+      const decYears = getAllKnownYears().filter(y => Math.floor(y / 10) * 10 === Number(decadeStart));
+      if (decYears.length === 0) return;
+      const allSelected = decYears.every(y => selectedYears.has(y));
+      if (allSelected) {
+        decYears.forEach(y => selectedYears.delete(y));
+        rebuildFilterControls();
+        applyFilters();
+        return;
       }
+      await requestYearSelection(decYears, false, `${decadeStart}年代（${decYears.length}年度）を追加選択しました`);
+    }
+
+    function toggleOlderYearsSection() {
+      isOlderYearsExpanded = !isOlderYearsExpanded;
       rebuildFilterControls();
-      applyFilters();
+    }
+
+    function toggleCampTypeSection() {
+      isCampTypeSectionExpanded = !isCampTypeSectionExpanded;
+      rebuildFilterControls();
+    }
+
+    function togglePeriodSection() {
+      isPeriodSectionExpanded = !isPeriodSectionExpanded;
+      renderPeriodFilterUI();
     }
 
     function clearAllYears() {
       selectedYears.clear();
       rebuildFilterControls();
+      applyFilters();
+    }
+
+    // 検索パネル全体の開閉＆折りたたみ時サマリー
+    function toggleSearchPanel() {
+      isSearchPanelCollapsed = !isSearchPanelCollapsed;
+      updateSearchPanelCollapseUI();
+    }
+
+    function updateSearchPanelCollapseUI() {
+      const body = document.getElementById('search-panel-body');
+      const chev = document.getElementById('search-panel-chevron');
+      const summaryEl = document.getElementById('search-collapsed-summary');
+      if (body) body.classList.toggle('hidden', isSearchPanelCollapsed);
+      if (chev) chev.classList.toggle('rotate-180', isSearchPanelCollapsed);
+      if (summaryEl) {
+        if (!isSearchPanelCollapsed) {
+          summaryEl.classList.add('hidden');
+        } else {
+          const parts = [];
+          const sortedY = Array.from(selectedYears).sort((a, b) => b - a);
+          if (sortedY.length === 0) parts.push('年度未選択');
+          else if (sortedY.length <= 2) parts.push(sortedY.map(y => `${y}年度`).join('・'));
+          else parts.push(`${sortedY[sortedY.length - 1]}〜${sortedY[0]}年度(${sortedY.length}年)`);
+
+          const kw = document.getElementById('filter-keyword')?.value.trim() || '';
+          if (selectedPeak) parts.push(`▲${selectedPeak.name}`);
+          else if (kw) parts.push(`「${kw}」`);
+
+          const area = document.getElementById('filter-area')?.value || 'all';
+          if (area !== 'all') parts.push(area);
+
+          if (filterYmStart || filterYmEnd) {
+            parts.push(`${filterYmStart || '〜'}〜${filterYmEnd || ''}`);
+          } else if (selectedMonths.size > 0 && selectedMonths.size < 12) {
+            parts.push(`${selectedMonths.size}ヶ月指定`);
+          }
+
+          if (selectedCategories.size < masterConfig.categories.length) {
+            parts.push(`形態:${Array.from(selectedCategories).join('・') || 'なし'}`);
+          }
+
+          summaryEl.textContent = `適用中: ${parts.join(' / ')}`;
+          summaryEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    // 時期・年月フィルタ制御（12ヶ月複数選択 / 年代→各年＋月の別個範囲指定）
+    function getAvailableYmDecades() {
+      const known = getAllKnownYears();
+      const maxYear = Math.max(known[0] || new Date().getFullYear(), new Date().getFullYear());
+      const minKnown = known.length > 0 ? known[known.length - 1] : maxYear;
+      const topDecade = Math.floor(maxYear / 10) * 10;
+      const bottomDecade = Math.min(Math.floor(minKnown / 10) * 10, topDecade - 50);
+      const list = [];
+      for (let d = topDecade; d >= bottomDecade; d -= 10) list.push(d);
+      return { decades: list, maxYear };
+    }
+
+    function syncYmSelectOptions(prefix) {
+      const decEl = document.getElementById(`filter-ym-${prefix}-decade`);
+      const yearEl = document.getElementById(`filter-ym-${prefix}-year`);
+      const monthEl = document.getElementById(`filter-ym-${prefix}-month`);
+      if (!decEl || !yearEl || !monthEl) return;
+
+      const { decades, maxYear } = getAvailableYmDecades();
+      const prevDec = decEl.value;
+      decEl.innerHTML = `<option value="">年代</option>` +
+        decades.map(d => `<option value="${d}">${d}年代</option>`).join('');
+      if (prevDec && decades.includes(Number(prevDec))) decEl.value = prevDec;
+
+      const selectedDec = decEl.value ? Number(decEl.value) : null;
+      if (selectedDec === null) {
+        yearEl.innerHTML = `<option value="">年</option>`;
+        yearEl.value = '';
+        yearEl.disabled = true;
+        monthEl.innerHTML = `<option value="">月</option>`;
+        monthEl.value = '';
+        monthEl.disabled = true;
+        return;
+      }
+
+      const prevYear = yearEl.value;
+      const topY = Math.min(selectedDec + 9, maxYear + 1);
+      const yearOpts = [`<option value="">年指定なし</option>`];
+      for (let y = topY; y >= selectedDec; y--) {
+        yearOpts.push(`<option value="${y}">${y}年</option>`);
+      }
+      yearEl.innerHTML = yearOpts.join('');
+      yearEl.disabled = false;
+      if (prevYear && Number(prevYear) >= selectedDec && Number(prevYear) <= topY) {
+        yearEl.value = prevYear;
+      } else {
+        yearEl.value = '';
+      }
+
+      const prevMonth = monthEl.value;
+      if (yearEl.value) {
+        const mOpts = [`<option value="">月</option>`];
+        for (let m = 1; m <= 12; m++) {
+          const mm = String(m).padStart(2, '0');
+          mOpts.push(`<option value="${mm}">${m}月</option>`);
+        }
+        monthEl.innerHTML = mOpts.join('');
+        monthEl.disabled = false;
+        if (prevMonth) monthEl.value = prevMonth;
+      } else {
+        monthEl.innerHTML = `<option value="">月</option>`;
+        monthEl.value = '';
+        monthEl.disabled = true;
+      }
+    }
+
+    function computeYmStringFromControls(prefix) {
+      const dec = document.getElementById(`filter-ym-${prefix}-decade`)?.value || '';
+      const yr = document.getElementById(`filter-ym-${prefix}-year`)?.value || '';
+      const mo = document.getElementById(`filter-ym-${prefix}-month`)?.value || '';
+      if (!dec) return '';
+      const isStart = prefix === 'start';
+      if (yr) {
+        return `${yr}-${mo || (isStart ? '01' : '12')}`;
+      }
+      const decNum = Number(dec);
+      return isStart ? `${decNum}-01` : `${decNum + 9}-12`;
+    }
+
+    async function handleYmDecadeChange(prefix) {
+      const yearEl = document.getElementById(`filter-ym-${prefix}-year`);
+      const monthEl = document.getElementById(`filter-ym-${prefix}-month`);
+      if (yearEl) yearEl.value = '';
+      if (monthEl) monthEl.value = '';
+      syncYmSelectOptions(prefix);
+      await handleYearMonthChange();
+    }
+
+    async function handleYmPartChange(prefix) {
+      syncYmSelectOptions(prefix);
+      await handleYearMonthChange();
+    }
+
+    function renderPeriodFilterUI() {
+      const body = document.getElementById('period-section-body');
+      const chev = document.getElementById('period-section-chevron');
+      const summary = document.getElementById('period-filter-summary');
+      const monthChips = document.getElementById('month-filter-chips');
+      const clearYmBtn = document.getElementById('clear-ym-range-btn');
+
+      syncYmSelectOptions('start');
+      syncYmSelectOptions('end');
+
+      if (body) body.classList.toggle('hidden', !isPeriodSectionExpanded);
+      if (chev) chev.classList.toggle('rotate-180', isPeriodSectionExpanded);
+      if (clearYmBtn) clearYmBtn.classList.toggle('hidden', !filterYmStart && !filterYmEnd);
+
+      if (monthChips) {
+        monthChips.innerHTML = Array.from({ length: 12 }, (_, idx) => {
+          const m = idx + 1;
+          const active = selectedMonths.has(m);
+          return `
+            <button type="button" onclick="toggleMonthFilter(${m})"
+              class="py-0.5 rounded text-[10px] font-mono font-bold border transition ${
+                active
+                  ? 'bg-twv-700 text-white border-twv-700 shadow-2xs'
+                  : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+              }">
+              ${m}月
+            </button>
+          `;
+        }).join('');
+      }
+
+      if (summary) {
+        const parts = [];
+        if (filterYmStart || filterYmEnd) {
+          parts.push(`${filterYmStart || '指定なし'}〜${filterYmEnd || '指定なし'}`);
+        }
+        if (selectedMonths.size === 0) {
+          parts.push('月未選択');
+        } else if (selectedMonths.size < 12) {
+          const sortedM = Array.from(selectedMonths).sort((a, b) => a - b);
+          const isContiguous = sortedM.length >= 2 && sortedM.every((v, i) => i === 0 || v === sortedM[i - 1] + 1);
+          if (sortedM.length === 1) parts.push(`${sortedM[0]}月のみ`);
+          else if (isContiguous) parts.push(`${sortedM[0]}〜${sortedM[sortedM.length - 1]}月`);
+          else if (sortedM.length <= 4) parts.push(sortedM.map(v => `${v}月`).join('・'));
+          else parts.push(`${sortedM.length}ヶ月選択`);
+        }
+        if (parts.length === 0) {
+          summary.textContent = '全月';
+          summary.className = 'text-[10px] font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 truncate';
+        } else {
+          summary.textContent = parts.join(' / ');
+          summary.className = 'text-[10px] font-bold px-1.5 py-0.2 rounded bg-twv-100 text-twv-900 truncate';
+        }
+      }
+      lucide.createIcons();
+    }
+
+    function toggleMonthFilter(month) {
+      month = Number(month);
+      if (selectedMonths.has(month)) selectedMonths.delete(month);
+      else selectedMonths.add(month);
+      renderPeriodFilterUI();
+      applyFilters();
+    }
+
+    function selectAllMonths() {
+      selectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      renderPeriodFilterUI();
+      applyFilters();
+    }
+
+    function clearAllMonths() {
+      selectedMonths.clear();
+      renderPeriodFilterUI();
+      applyFilters();
+    }
+
+    async function handleYearMonthChange() {
+      const rawStart = computeYmStringFromControls('start');
+      const rawEnd = computeYmStringFromControls('end');
+      let ymStart = rawStart;
+      let ymEnd = rawEnd;
+      if (ymStart && ymEnd && ymStart > ymEnd) {
+        [ymStart, ymEnd] = [ymEnd, ymStart];
+      }
+      filterYmStart = ymStart;
+      filterYmEnd = ymEnd;
+      renderPeriodFilterUI();
+
+      // 年月指定に該当する年度が未選択・未読込の場合は自動で対象年度を取り込む（広範囲時は確認ダイアログ）
+      if (ymStart || ymEnd) {
+        const overlappingYears = getAllKnownYears().filter(y => {
+          const fyStart = `${y}-04`;
+          const fyEnd = `${y + 1}-03`;
+          if (ymStart && fyEnd < ymStart) return false;
+          if (ymEnd && fyStart > ymEnd) return false;
+          return true;
+        });
+        if (overlappingYears.length > 0) {
+          const replaceMode = Boolean(ymStart && ymEnd);
+          const needsChange = replaceMode
+            ? (overlappingYears.length !== selectedYears.size || overlappingYears.some(y => !selectedYears.has(y)))
+            : overlappingYears.some(y => !selectedYears.has(y));
+          if (needsChange) {
+            await requestYearSelection(overlappingYears, replaceMode);
+            return;
+          }
+        }
+      }
+      applyFilters();
+    }
+
+    function clearYearMonthRange() {
+      filterYmStart = '';
+      filterYmEnd = '';
+      ['start', 'end'].forEach(prefix => {
+        const decEl = document.getElementById(`filter-ym-${prefix}-decade`);
+        const yearEl = document.getElementById(`filter-ym-${prefix}-year`);
+        const monthEl = document.getElementById(`filter-ym-${prefix}-month`);
+        if (decEl) decEl.value = '';
+        if (yearEl) yearEl.value = '';
+        if (monthEl) monthEl.value = '';
+      });
+      renderPeriodFilterUI();
       applyFilters();
     }
 
@@ -2609,8 +3207,20 @@
       hidePeakSuggestions();
       document.getElementById('filter-area').value = 'all';
       document.getElementById('filter-pin-type').value = 'all';
+      selectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      filterYmStart = '';
+      filterYmEnd = '';
+      ['start', 'end'].forEach(prefix => {
+        const decEl = document.getElementById(`filter-ym-${prefix}-decade`);
+        const yearEl = document.getElementById(`filter-ym-${prefix}-year`);
+        const monthEl = document.getElementById(`filter-ym-${prefix}-month`);
+        if (decEl) decEl.value = '';
+        if (yearEl) yearEl.value = '';
+        if (monthEl) monthEl.value = '';
+      });
+
       const defaultYears = (expeditionsManifest && Array.isArray(expeditionsManifest.default_years) && expeditionsManifest.default_years.length)
-        ? expeditionsManifest.default_years
+        ? expeditionsManifest.default_years.slice(0, DEFAULT_INITIAL_YEAR_COUNT)
         : getAllKnownYears().slice(0, DEFAULT_INITIAL_YEAR_COUNT);
       selectedYears = new Set(defaultYears);
       if (expeditionsManifest) {
@@ -2727,9 +3337,12 @@
 
     function expeditionPassesNearPeak(exp, peak, thresholdM = 500) {
       if (!peak || isNaN(peak.lat) || isNaN(peak.lng)) return false;
+      const latMargin = (thresholdM / 111000) * 1.15;
+      const lngMargin = (thresholdM / 80000) * 1.15;
       const routePts = getAllRoutePoints(exp);
       const pts = routePts.length > 0 ? routePts : [[exp.lat, exp.lng]];
       for (let i = 0; i < pts.length; i++) {
+        if (Math.abs(pts[i][0] - peak.lat) > latMargin || Math.abs(pts[i][1] - peak.lng) > lngMargin) continue;
         if (calcDistanceMeters(pts[i][0], pts[i][1], peak.lat, peak.lng) <= thresholdM) {
           return true;
         }
@@ -2737,7 +3350,40 @@
       return false;
     }
 
+    function expeditionMatchesMonths(exp, monthsSet) {
+      if (!monthsSet || monthsSet.size === 12) return true;
+      if (monthsSet.size === 0) return false;
+      const startStr = exp.start_date || '';
+      const endStr = exp.end_date || startStr;
+      if (!/^\d{4}-\d{2}/.test(startStr)) return false;
+      let y = parseInt(startStr.slice(0, 4), 10);
+      let m = parseInt(startStr.slice(5, 7), 10);
+      const ey = /^\d{4}-\d{2}/.test(endStr) ? parseInt(endStr.slice(0, 4), 10) : y;
+      const em = /^\d{4}-\d{2}/.test(endStr) ? parseInt(endStr.slice(5, 7), 10) : m;
+
+      let steps = 0;
+      while ((y < ey || (y === ey && m <= em)) && steps < 24) {
+        if (monthsSet.has(m)) return true;
+        m++;
+        if (m > 12) { m = 1; y++; }
+        steps++;
+      }
+      return false;
+    }
+
+    function expeditionMatchesYearMonthRange(exp, ymStart, ymEnd) {
+      if (!ymStart && !ymEnd) return true;
+      const sYm = (exp.start_date || '').slice(0, 7);
+      const eYm = (exp.end_date || exp.start_date || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(sYm)) return false;
+      const safeEnd = /^\d{4}-\d{2}$/.test(eYm) ? eYm : sYm;
+      if (ymStart && safeEnd < ymStart) return false;
+      if (ymEnd && sYm > ymEnd) return false;
+      return true;
+    }
+
     function applyFilters() {
+      forceRenderHeavyRoutes = false;
       const kw = document.getElementById('filter-keyword').value.trim().toLowerCase();
       const area = document.getElementById('filter-area').value;
       const pinTypeFilter = document.getElementById('filter-pin-type').value;
@@ -2755,6 +3401,8 @@
       const filteredExp = expeditions.filter(exp => {
         if (isPublicPreview && !exp.is_public) return false;
         if (!selectedYears.has(Number(exp.fiscal_year))) return false;
+        if (!expeditionMatchesMonths(exp, selectedMonths)) return false;
+        if (!expeditionMatchesYearMonthRange(exp, filterYmStart, filterYmEnd)) return false;
         if (!selectedCategories.has(exp.category)) return false;
         const expCampType = exp.camp_type || '個人山行';
         if (!selectedCampTypes.has(expCampType)) return false;
@@ -2815,6 +3463,7 @@
       document.getElementById('result-count').textContent = filteredExp.length;
       document.getElementById('mobile-count').textContent = filteredExp.length;
       document.getElementById('notes-count').textContent = filteredNotes.length;
+      updateSearchPanelCollapseUI();
     }
 
     function loadMoreExpeditionsInList() {
@@ -2934,10 +3583,29 @@
       });
     }
 
-    // ルートポリラインはフィルタ・データ変更時のみ描画（Canvas描画＋MultiLineString対応）
+    function forceRenderAllFilteredRoutes() {
+      forceRenderHeavyRoutes = true;
+      renderMapRoutes(lastFilteredExp);
+      renderMapPins(lastFilteredExp, lastFilteredNotes);
+      showToast(`該当ルート ${lastFilteredExp.length} 件をすべて描画しました`);
+    }
+
+    // ルートポリラインはフィルタ・データ変更時のみ描画（Canvas描画＋MultiLineString対応＋大量描画保護）
     function renderMapRoutes(expList) {
       routesLayerGroup.clearLayers();
       routeLayersByRecordId.clear();
+
+      const overloadBanner = document.getElementById('map-overload-banner');
+      const overloadText = document.getElementById('map-overload-text');
+      if (expList.length > MAX_AUTO_RENDER_ROUTES && !forceRenderHeavyRoutes) {
+        if (overloadBanner && overloadText) {
+          overloadText.textContent = `該当山行が ${expList.length.toLocaleString()} 件と多いため、動作保護のため地図ルートの一括描画を保留中です（左一覧から選択または条件を絞り込んでください）。`;
+          overloadBanner.classList.remove('hidden');
+        }
+        updateRouteHighlight();
+        return;
+      }
+      if (overloadBanner) overloadBanner.classList.add('hidden');
 
       expList.forEach(exp => {
         const segs = getExpeditionSegments(exp);
@@ -3039,23 +3707,6 @@
       const hex = getCategoryHex(activeExp.category);
       document.getElementById('map-focus-dot').style.background = hex;
       document.getElementById('map-focus-label').textContent = `[${activeExp.trip_id}] ${activeExp.title}（${activeExp.start_date}）`;
-      const toggleBtn = document.getElementById('map-focus-toggle-detail-btn');
-      if (toggleBtn) {
-        const theme = getAccessibleCategoryTheme(hex);
-        if (isDetailPanelCollapsed) {
-          toggleBtn.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold border text-white hover:brightness-110 transition shrink-0';
-          toggleBtn.style.backgroundColor = theme.chipBg;
-          toggleBtn.style.borderColor = theme.chipBg;
-          toggleBtn.style.color = '#ffffff';
-          toggleBtn.textContent = '詳細を開く';
-        } else {
-          toggleBtn.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition shrink-0';
-          toggleBtn.style.backgroundColor = '';
-          toggleBtn.style.borderColor = '';
-          toggleBtn.style.color = '';
-          toggleBtn.textContent = '詳細を隠す';
-        }
-      }
       bar.classList.remove('hidden');
       updateIsolateButtonsUI();
     }
@@ -3295,6 +3946,61 @@
       };
     }
 
+    function resetToDefaultMapView() {
+      map.fitBounds(L.latLngBounds(DEFAULT_MAP_BOUNDS), getDetailFitOptions(8));
+    }
+
+    function zoomToRegion(areaName) {
+      if (!areaName) return;
+      if (areaName === '__default__') {
+        resetToDefaultMapView();
+        showToast('標準範囲（近畿・中部〜南東北）を表示しました');
+        return;
+      }
+
+      const bounds = L.latLngBounds([]);
+      const matchedBounds = (masterConfig.areaBounds || []).filter(b => b.area === areaName);
+      if (matchedBounds.length > 0) {
+        matchedBounds.forEach(b => {
+          bounds.extend([Number(b.minLat), Number(b.minLng)]);
+          bounds.extend([Number(b.maxLat), Number(b.maxLng)]);
+        });
+      }
+
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.08), getDetailFitOptions(12));
+        showToast(`「${areaName}」へズームしました`);
+        return;
+      }
+
+      // areaBounds 未定義の地域（海外・その他の地域・管理者追加地域など）は該当山行・ピーク座標から算出
+      expeditions.forEach(exp => {
+        if (exp.area !== areaName) return;
+        const pts = getAllRoutePoints(exp);
+        if (pts.length > 0) pts.forEach(pt => bounds.extend(pt));
+        else if (!isNaN(exp.lat) && !isNaN(exp.lng)) bounds.extend([exp.lat, exp.lng]);
+      });
+      peaksDatabase.forEach(wp => {
+        if (wp.area === areaName && !isNaN(wp.lat) && !isNaN(wp.lng)) {
+          bounds.extend([wp.lat, wp.lng]);
+        }
+      });
+
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.18), getDetailFitOptions(12));
+        showToast(`「${areaName}」へズームしました`);
+      } else {
+        showToast(`「${areaName}」に該当する座標範囲・山行がまだ登録されていません`);
+      }
+    }
+
+    function handleAreaZoomSelect(val) {
+      if (!val) return;
+      zoomToRegion(val);
+      const sel = document.getElementById('map-area-zoom-select');
+      if (sel) sel.value = '';
+    }
+
     function fitAllFeatures() {
       const bounds = L.latLngBounds([]);
       routesLayerGroup.eachLayer(l => { if (l.getBounds) bounds.extend(l.getBounds()); });
@@ -3304,7 +4010,7 @@
       if (bounds.isValid()) {
         map.fitBounds(bounds.pad(0.18), getDetailFitOptions(12));
       } else {
-        map.setView([36.55, 138.65], 7);
+        resetToDefaultMapView();
       }
     }
 
@@ -3345,10 +4051,10 @@
       if (detailSegHeading) {
         detailSegHeading.style.color = theme.tintText;
       }
-      const reopenTab = document.getElementById('detail-reopen-tab');
-      if (reopenTab) {
-        reopenTab.style.backgroundColor = theme.headerBg;
-        reopenTab.style.borderColor = theme.base;
+      const toggleTab = document.getElementById('detail-toggle-tab');
+      if (toggleTab) {
+        toggleTab.style.backgroundColor = theme.headerBg;
+        toggleTab.style.borderColor = theme.base;
       }
 
       document.getElementById('detail-badges').innerHTML = `
@@ -3481,15 +4187,32 @@
     function updateDetailPanelVisibility() {
       const drawer = document.getElementById('detail-drawer');
       const workspace = document.getElementById('map-workspace');
-      const reopenTab = document.getElementById('detail-reopen-tab');
+      const toggleTab = document.getElementById('detail-toggle-tab');
+      const hasActive = Boolean(currentDetailRecordId);
       const visible = isDetailPanelVisible();
-      const showReopenTab = Boolean(currentDetailRecordId && isDetailPanelCollapsed);
+      const isCollapsed = Boolean(hasActive && isDetailPanelCollapsed);
+
       if (drawer) drawer.classList.toggle('is-open', visible);
       if (workspace) {
         workspace.classList.toggle('detail-panel-open', visible);
-        workspace.classList.toggle('detail-tab-visible', showReopenTab);
+        workspace.classList.toggle('detail-tab-visible', isCollapsed);
       }
-      if (reopenTab) reopenTab.classList.toggle('hidden', !showReopenTab);
+      if (toggleTab) {
+        toggleTab.classList.toggle('hidden', !hasActive);
+        if (hasActive) {
+          const lblM = document.getElementById('detail-toggle-label-mobile');
+          const lblD = document.getElementById('detail-toggle-label-desktop');
+          const icoM = document.getElementById('detail-toggle-icon-mobile');
+          const icoD = document.getElementById('detail-toggle-icon-desktop');
+          const text = isCollapsed ? '詳細を見る' : '詳細を隠す';
+          if (lblM) lblM.textContent = text;
+          if (lblD) lblD.textContent = text;
+          if (icoM) icoM.setAttribute('data-lucide', isCollapsed ? 'chevron-up' : 'chevron-down');
+          if (icoD) icoD.setAttribute('data-lucide', isCollapsed ? 'chevron-left' : 'chevron-right');
+          toggleTab.title = isCollapsed ? '山行詳細パネルを表示' : '山行詳細パネルを隠して地図を広く見る';
+          lucide.createIcons();
+        }
+      }
       updateMapFocusBar();
     }
 
@@ -4731,7 +5454,7 @@ function detectAreaFromCoords(lat, lng) {
     // =========================================================================
     async function loadPeaksGeoJson() {
       try {
-        const res = await fetch('./data/peaks.geojson', { cache: 'no-store' });
+        const res = await fetch('./data/peaks.geojson', { cache: 'default' });
         if (!res.ok) throw new Error('peaks.geojson not found');
         const geojson = await res.json();
         if (geojson && Array.isArray(geojson.features)) {
@@ -4841,6 +5564,11 @@ function detectAreaFromCoords(lat, lng) {
         if (e.key !== 'Escape') return;
         if (pickingTargetMode) {
           cancelLocationPicking();
+          return;
+        }
+        const heavyModal = document.getElementById('heavy-load-modal');
+        if (heavyModal && !heavyModal.classList.contains('hidden')) {
+          cancelHeavyLoadModal();
           return;
         }
         const anyModalOpen = ['expedition-modal', 'note-modal', 'export-modal', 'import-modal', 'admin-auth-modal']
