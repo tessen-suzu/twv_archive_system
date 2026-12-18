@@ -308,6 +308,18 @@
         </div>
       </div>
 
+      <!-- 選択中・強調表示ルート操作バー（重なりルート区別・単独表示切替用） -->
+      <div id="map-focus-bar" class="hidden absolute top-3 left-3 z-25 bg-white/95 backdrop-blur-xs border border-twv-300 shadow-lg rounded-xl px-3 py-2 flex items-center gap-2 text-xs max-w-[calc(100%-6rem)]">
+        <span id="map-focus-dot" class="w-2.5 h-2.5 rounded-full shrink-0 bg-twv-600"></span>
+        <span id="map-focus-label" class="font-bold text-slate-800 truncate"></span>
+        <button type="button" id="map-focus-isolate-btn" onclick="toggleIsolateActiveRoute()" class="px-2 py-0.5 rounded-md text-[11px] font-bold border border-twv-300 bg-twv-50 text-twv-800 hover:bg-twv-100 transition shrink-0">
+          他ルートを隠す
+        </button>
+        <button type="button" onclick="closeDetailDrawer()" class="text-slate-400 hover:text-slate-700 p-0.5 rounded shrink-0" title="強調表示を解除">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
       <!-- 地図クリック座標取得バナー -->
       <div id="picking-banner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-amber-600 text-white px-4 py-2.5 rounded-full shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold border border-amber-400">
         <i data-lucide="crosshair" class="w-4 h-4 animate-spin"></i>
@@ -339,6 +351,38 @@
 
       <!-- スクロール本文 -->
       <div class="flex-1 overflow-y-auto p-5 space-y-5">
+
+        <!-- 地図上のルート強調・単独表示トグル（重なりルート区別用） -->
+        <div class="bg-twv-50/80 border border-twv-200 rounded-xl px-3.5 py-2.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11px] text-twv-900 leading-snug">
+              <div class="font-bold flex items-center gap-1">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-twv-700"></i>
+                <span>地図上のルート表示</span>
+              </div>
+              <p class="text-[10px] text-twv-700 mt-0.5">この山行を白フチ最前面で強調中（緑=開始 / 赤=終了）</p>
+            </div>
+            <button type="button" id="detail-isolate-btn" onclick="toggleIsolateActiveRoute()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-twv-400 bg-white hover:bg-twv-100 text-twv-900 transition shrink-0 flex items-center gap-1">
+              <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+              <span id="detail-isolate-label">他ルートを隠す</span>
+            </button>
+          </div>
+
+          <!-- 複数区間ルート専用：区間ズーム＆区間ごと山行ピン表示切替（2区間以上のみ表示） -->
+          <div id="detail-segments-box" class="hidden pt-2 border-t border-twv-200/80 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold text-twv-800 flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-twv-700"></i>
+                分割区間コントロール
+              </span>
+              <label class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-twv-900 cursor-pointer select-none bg-white px-2 py-0.5 rounded-md border border-twv-300">
+                <input type="checkbox" id="detail-pin-per-segment-cb" onchange="toggleCurrentPinPerSegment(this.checked)" class="accent-twv-700 rounded">
+                <span>区間ごとに山行ピン表示</span>
+              </label>
+            </div>
+            <div id="detail-segments-buttons" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
 
         <!-- Googleドキュメント原本リンクボタン -->
         <div id="detail-doc-links" class="grid grid-cols-2 gap-2.5">
@@ -577,7 +621,7 @@
       </div>
 
       <form id="expedition-form" onsubmit="handleSaveExpedition(event)" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <input type="hidden" id="form-edit-trip-id" value="">
+        <input type="hidden" id="form-edit-record-id" value="">
 
         <!-- GPXドラッグ＆ドロップエリア -->
         <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
@@ -635,10 +679,33 @@
               </div>
             </div>
 
+            <div id="gpx-jump-info" class="hidden bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-900 font-medium"></div>
+
             <div id="gpx-waypoints-detected" class="hidden bg-twv-50 border border-twv-200 rounded-lg p-2 text-[11px]">
               <span class="font-bold text-twv-800 block mb-0.5">自動抽出された通過地点（時刻順）:</span>
               <p id="gpx-waypoints-text" class="text-slate-700 leading-relaxed"></p>
             </div>
+          </div>
+
+          <!-- 長距離GPS飛びの分割設定（新規GPX読込時・既存山行編集時の両方で有効） -->
+          <div class="space-y-1.5 pt-1 border-t border-emerald-200/70">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <label for="form-jump-split-km" class="text-[11px] font-bold text-twv-900 flex items-center gap-1">
+                <i data-lucide="scissors" class="w-3.5 h-3.5 text-emerald-700"></i>
+                <span>長大なGPS飛び（移動区間等）の分割:</span>
+              </label>
+              <select id="form-jump-split-km" onchange="handleJumpSplitSettingChange()" class="px-2.5 py-1 bg-white border border-emerald-300 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-twv-600">
+                <option value="3" selected>3 km 以上の飛びを自動分割（推奨）</option>
+                <option value="1">1 km 以上の飛びを自動分割</option>
+                <option value="5">5 km 以上の飛びを自動分割</option>
+                <option value="10">10 km 以上の飛びを自動分割</option>
+                <option value="0">分割しない（すべての飛びを直線で接続）</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-1.5 text-[11px] font-semibold text-twv-900 cursor-pointer select-none">
+              <input type="checkbox" id="form-pin-per-segment" checked class="accent-twv-700 rounded">
+              <span>複数区間に分かれた場合、区間ごとに山行ピンを表示する（オフにすると代表座標に1本のみ表示）</span>
+            </label>
           </div>
         </div>
 
@@ -1049,6 +1116,7 @@
     const ADMIN_PASSCODE = 'twv-admin';
     const RECORD_PAGE_SIZE = 80;
     const DEFAULT_INITIAL_YEAR_COUNT = 2;
+    const DEFAULT_JUMP_SPLIT_KM = 3;
 
     /**
      * 将来の 3-A-②（GAS中継 ＋ GitHub保存）接続用リザーブ設定
@@ -1081,9 +1149,13 @@
     let filtersInitialized = false;
     let showOtherCampTypes = false;
     let selectedPeak = null;
-    let currentDetailTripId = null;
+    let currentDetailRecordId = null;
+    let hoveredRecordId = null;
+    let isIsolateActiveRoute = false;
     let lastFilteredExp = [];
     let lastFilteredNotes = [];
+    let routeLayersByRecordId = new Map();
+    let markerByRecordId = new Map();
     let displayedRecordLimit = RECORD_PAGE_SIZE;
     let keywordDebounceTimer = null;
 
@@ -1124,10 +1196,124 @@
     }, null, { position: 'topright' }).addTo(map);
 
     const routesLayerGroup = L.layerGroup().addTo(map);
+    const highlightLayerGroup = L.layerGroup().addTo(map);
     const markersLayerGroup = L.layerGroup().addTo(map);
     const fieldNotesLayerGroup = L.layerGroup().addTo(map);
     const gsiPeaksLayerGroup = L.layerGroup().addTo(map);
     const previewLayerGroup = L.layerGroup().addTo(map);
+
+    // レコード参照・ルートセグメント共通ヘルパー
+    function getExpeditionByRecordId(recordId) {
+      if (!recordId) return null;
+      return expeditions.find(e => e.record_id === recordId) || null;
+    }
+
+    function generateUniqueRecordId(tripId = 'twv') {
+      const safe = String(tripId || 'twv').replace(/[^a-zA-Z0-9_-]/g, '_');
+      return `rec_${safe}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function getExpeditionSegments(exp) {
+      if (!exp) return [];
+      if (Array.isArray(exp.routeSegments) && exp.routeSegments.length > 0) {
+        return exp.routeSegments.filter(seg => Array.isArray(seg) && seg.length > 1);
+      }
+      if (Array.isArray(exp.route) && exp.route.length > 1) {
+        return [exp.route];
+      }
+      return [];
+    }
+
+    function getAllRoutePoints(exp) {
+      const segs = getExpeditionSegments(exp);
+      const pts = [];
+      segs.forEach(seg => seg.forEach(pt => pts.push(pt)));
+      return pts;
+    }
+
+    function computeRepresentativeCoord(segments, fallbackLat = 36.5, fallbackLng = 138.5) {
+      if (!Array.isArray(segments) || segments.length === 0) {
+        return [fallbackLat, fallbackLng];
+      }
+      let longest = segments[0];
+      segments.forEach(seg => {
+        if (seg.length > longest.length) longest = seg;
+      });
+      if (!longest || longest.length === 0) return [fallbackLat, fallbackLng];
+      const mid = longest[Math.floor(longest.length / 2)];
+      return [mid[0], mid[1]];
+    }
+
+    function splitLatLngListByJump(points, thresholdKm = DEFAULT_JUMP_SPLIT_KM) {
+      if (!Array.isArray(points) || points.length < 2) {
+        return { segments: [], jumpCount: 0, skippedJumpM: 0 };
+      }
+      if (!thresholdKm || thresholdKm <= 0) {
+        return { segments: [points], jumpCount: 0, skippedJumpM: 0 };
+      }
+      const thresholdM = thresholdKm * 1000;
+      const segments = [];
+      let cur = [points[0]];
+      let jumpCount = 0;
+      let skippedJumpM = 0;
+
+      for (let i = 1; i < points.length; i++) {
+        const d = calcDistanceMeters(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
+        if (d >= thresholdM) {
+          jumpCount++;
+          skippedJumpM += d;
+          if (cur.length >= 2) segments.push(cur);
+          cur = [points[i]];
+        } else {
+          cur.push(points[i]);
+        }
+      }
+      if (cur.length >= 2) segments.push(cur);
+      if (segments.length === 0 && points.length >= 2) segments.push(points);
+      return { segments, jumpCount, skippedJumpM };
+    }
+
+    function resplitSegments(segments, thresholdKm) {
+      const flat = [];
+      (segments || []).forEach(seg => {
+        (seg || []).forEach(pt => flat.push(pt));
+      });
+      return splitLatLngListByJump(flat, thresholdKm);
+    }
+
+    function calcSegmentDistanceKm(segPts) {
+      if (!Array.isArray(segPts) || segPts.length < 2) return 0;
+      let totalM = 0;
+      for (let i = 1; i < segPts.length; i++) {
+        totalM += calcDistanceMeters(segPts[i - 1][0], segPts[i - 1][1], segPts[i][0], segPts[i][1]);
+      }
+      return Number((totalM / 1000).toFixed(1));
+    }
+
+    function getExpeditionPinPoints(exp) {
+      if (!exp) return [];
+      const segs = getExpeditionSegments(exp);
+      const usePerSeg = segs.length > 1 && exp.pin_per_segment !== false;
+      if (usePerSeg) {
+        return segs.map((segPts, idx) => {
+          const mid = segPts[Math.floor(segPts.length / 2)];
+          return {
+            lat: mid[0],
+            lng: mid[1],
+            segIndex: idx,
+            segTotal: segs.length,
+            segDistKm: calcSegmentDistanceKm(segPts)
+          };
+        });
+      }
+      return [{
+        lat: exp.lat,
+        lng: exp.lng,
+        segIndex: -1,
+        segTotal: segs.length,
+        segDistKm: null
+      }];
+    }
 
     // =========================================================================
     // 4. マスター設定の読み込み・保存・同期（data/master_config.json を正とする）
@@ -1357,7 +1543,7 @@
         btnPublicPreview.classList.add('md:flex');
         map.invalidateSize();
         applyFilters();
-        if (currentDetailTripId) openDetailDrawer(currentDetailTripId, false);
+        if (currentDetailRecordId) openDetailDrawer(currentDetailRecordId, false);
       } else if (mode === 'admin') {
         btnAdmin.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-500 text-white shadow-xs flex items-center gap-1.5 transition shrink-0';
         mapWorkspace.classList.add('hidden');
@@ -1378,10 +1564,10 @@
       updatePublicPreviewButtons();
       document.getElementById('action-toolbar').classList.toggle('hidden', isPublicPreview || appMode !== 'main');
       applyFilters();
-      if (currentDetailTripId) {
-        const current = expeditions.find(e => e.trip_id === currentDetailTripId);
+      if (currentDetailRecordId) {
+        const current = getExpeditionByRecordId(currentDetailRecordId);
         if (current && (!isPublicPreview || current.is_public)) {
-          openDetailDrawer(currentDetailTripId, false);
+          openDetailDrawer(currentDetailRecordId, false);
         } else {
           closeDetailDrawer();
         }
@@ -1756,11 +1942,11 @@
           if (res.ok) {
             const json = await res.json();
             const parsed = parseExpeditionsFromGeoJSON(json);
-            const existingMap = new Map(expeditions.map((e, idx) => [e.trip_id, idx]));
+            const existingMap = new Map(expeditions.map((e, idx) => [e.record_id, idx]));
             parsed.forEach(item => {
-              if (!existingMap.has(item.trip_id)) {
+              if (!existingMap.has(item.record_id)) {
                 expeditions.push(item);
-                existingMap.set(item.trip_id, expeditions.length - 1);
+                existingMap.set(item.record_id, expeditions.length - 1);
               }
             });
           }
@@ -1852,28 +2038,69 @@
 
     function parseExpeditionsFromGeoJSON(geojson) {
       if (!geojson || !Array.isArray(geojson.features)) return [];
-      return geojson.features.map(f => {
+      const usedIds = new Set();
+      return geojson.features.map((f, idx) => {
         const p = f.properties || {};
-        let route = [];
-        let lat = p.lat || 36.5;
-        let lng = p.lng || 138.5;
+        const jumpSplitKm = (p.jump_split_km !== undefined && p.jump_split_km !== null && p.jump_split_km !== '')
+          ? Number(p.jump_split_km)
+          : DEFAULT_JUMP_SPLIT_KM;
+
+        let routeSegments = [];
+        let lat = (p.lat !== undefined && p.lat !== null && !isNaN(Number(p.lat))) ? Number(p.lat) : null;
+        let lng = (p.lng !== undefined && p.lng !== null && !isNaN(Number(p.lng))) ? Number(p.lng) : null;
 
         if (f.geometry) {
-          if (f.geometry.type === 'LineString' && Array.isArray(f.geometry.coordinates)) {
-            route = f.geometry.coordinates.map(c => [c[1], c[0]]);
-            if (route.length > 0) {
-              const mid = route[Math.floor(route.length / 2)];
-              lat = mid[0];
-              lng = mid[1];
+          if (f.geometry.type === 'MultiLineString' && Array.isArray(f.geometry.coordinates)) {
+            f.geometry.coordinates.forEach(segCoords => {
+              if (!Array.isArray(segCoords) || segCoords.length < 2) return;
+              const pts = segCoords.map(c => [Number(c[1]), Number(c[0])]).filter(pt => !isNaN(pt[0]) && !isNaN(pt[1]));
+              if (pts.length >= 2) {
+                if (jumpSplitKm > 0) {
+                  routeSegments.push(...splitLatLngListByJump(pts, jumpSplitKm).segments);
+                } else {
+                  routeSegments.push(pts);
+                }
+              }
+            });
+          } else if (f.geometry.type === 'LineString' && Array.isArray(f.geometry.coordinates)) {
+            const pts = f.geometry.coordinates.map(c => [Number(c[1]), Number(c[0])]).filter(pt => !isNaN(pt[0]) && !isNaN(pt[1]));
+            if (pts.length >= 2) {
+              routeSegments = splitLatLngListByJump(pts, jumpSplitKm).segments;
             }
           } else if (f.geometry.type === 'Point' && Array.isArray(f.geometry.coordinates)) {
-            lng = f.geometry.coordinates[0];
-            lat = f.geometry.coordinates[1];
+            if (lng === null) lng = Number(f.geometry.coordinates[0]);
+            if (lat === null) lat = Number(f.geometry.coordinates[1]);
           }
         }
 
+        if (lat === null || lng === null) {
+          const rep = computeRepresentativeCoord(routeSegments, 36.5, 138.5);
+          lat = rep[0];
+          lng = rep[1];
+        }
+
+        const firstPt = routeSegments[0]?.[0] || [lat, lng];
+        const lastSeg = routeSegments[routeSegments.length - 1];
+        const lastPt = lastSeg?.[lastSeg.length - 1] || [lat, lng];
+        const tripId = p.trip_id || 'twv_unknown';
+        let recordId = p.record_id ? String(p.record_id) : '';
+        if (!recordId) {
+          const fp = `${tripId}_${p.start_date || ''}_${Number(firstPt[0]).toFixed(4)}_${Number(firstPt[1]).toFixed(4)}_${Number(lastPt[0]).toFixed(4)}_${Number(lastPt[1]).toFixed(4)}`;
+          recordId = 'rec_' + fp.replace(/[^a-zA-Z0-9_-]/g, '_');
+        }
+        if (usedIds.has(recordId)) {
+          let suffix = 2;
+          while (usedIds.has(`${recordId}_${suffix}`)) suffix++;
+          recordId = `${recordId}_${suffix}`;
+        }
+        usedIds.add(recordId);
+
+        const flatRoute = [];
+        routeSegments.forEach(seg => seg.forEach(pt => flatRoute.push(pt)));
+
         return {
-          trip_id: p.trip_id || 'twv_unknown',
+          record_id: recordId,
+          trip_id: tripId,
           fiscal_year: Number(p.fiscal_year) || 2025,
           category: p.category || '道',
           camp_type: p.camp_type || '個人山行',
@@ -1889,7 +2116,10 @@
           is_public: p.is_public !== false && p.is_public !== 'false',
           plan_doc_url: p.plan_doc_url || '',
           fb_doc_url: p.fb_doc_url || '',
-          route
+          jump_split_km: jumpSplitKm,
+          pin_per_segment: p.pin_per_segment !== false && p.pin_per_segment !== 'false',
+          routeSegments,
+          route: flatRoute
         };
       });
     }
@@ -2262,7 +2492,8 @@
 
     function expeditionPassesNearPeak(exp, peak, thresholdM = 500) {
       if (!peak || isNaN(peak.lat) || isNaN(peak.lng)) return false;
-      const pts = (exp.route && exp.route.length > 0) ? exp.route : [[exp.lat, exp.lng]];
+      const routePts = getAllRoutePoints(exp);
+      const pts = routePts.length > 0 ? routePts : [[exp.lat, exp.lng]];
       for (let i = 0; i < pts.length; i++) {
         if (calcDistanceMeters(pts[i][0], pts[i][1], peak.lat, peak.lng) <= thresholdM) {
           return true;
@@ -2356,6 +2587,10 @@
       renderExpeditionList(lastFilteredExp);
     }
 
+    function escapeAttr(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
     function renderExpeditionList(list) {
       const container = document.getElementById('record-list');
       if (list.length === 0) {
@@ -2370,23 +2605,36 @@
         return;
       }
 
+      // 同一計画書IDが複数件ある場合の識別補助用カウント
+      const tripIdCounts = {};
+      list.forEach(e => { tripIdCounts[e.trip_id] = (tripIdCounts[e.trip_id] || 0) + 1; });
+
       const visibleList = list.slice(0, displayedRecordLimit);
       const remaining = list.length - visibleList.length;
 
       const cardsHtml = visibleList.map(exp => {
         const hex = getCategoryHex(exp.category);
         const noteCount = fieldNotes.filter(n => noteHasTrip(n, exp.trip_id)).length;
-        const hasRoute = exp.route && exp.route.length > 1;
+        const segs = getExpeditionSegments(exp);
+        const hasRoute = segs.length > 0;
         const dateRangeText = formatTripDateRange(exp.start_date, exp.end_date);
         const campTypeLabel = exp.camp_type || '個人山行';
+        const safeRecId = escapeAttr(exp.record_id);
+        const isActive = exp.record_id === currentDetailRecordId;
+        const isDupTrip = tripIdCounts[exp.trip_id] > 1;
         return `
-          <article onclick="openDetailDrawer('${exp.trip_id}', true)" class="bg-white p-3.5 rounded-xl border border-slate-200 hover:border-twv-500 hover:shadow-md cursor-pointer transition group">
+          <article data-record-id="${safeRecId}"
+            onclick="openDetailDrawer('${safeRecId}', true)"
+            onmouseenter="setHoveredRecord('${safeRecId}')"
+            onmouseleave="clearHoveredRecord('${safeRecId}')"
+            class="record-card bg-white p-3.5 rounded-xl border ${isActive ? 'border-twv-600 ring-2 ring-twv-500/40 bg-emerald-50/30 shadow-md' : 'border-slate-200 hover:border-twv-500 hover:shadow-md'} cursor-pointer transition group">
             <div class="flex items-center justify-between gap-1.5 mb-1.5">
               <div class="flex items-center gap-1 flex-wrap">
                 <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${exp.trip_id}</span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white" style="background:${hex};">${exp.category}</span>
                 <span class="text-[11px] font-semibold text-slate-600">${exp.area}</span>
               </div>
+              ${isDupTrip && exp.distance_km ? `<span class="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">${exp.distance_km}km</span>` : ''}
             </div>
 
             <h3 class="font-bold text-sm text-slate-800 group-hover:text-twv-700 transition line-clamp-1 mb-1">
@@ -2400,7 +2648,7 @@
 
             <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
               <div class="flex items-center gap-2">
-                ${hasRoute ? `<span class="text-twv-700 font-medium flex items-center gap-0.5"><i data-lucide="route" class="w-3 h-3"></i>GPX</span>` : ''}
+                ${hasRoute ? `<span class="text-twv-700 font-medium flex items-center gap-0.5"><i data-lucide="route" class="w-3 h-3"></i>GPX${segs.length > 1 ? `(${segs.length}区間)` : ''}</span>` : ''}
                 ${noteCount > 0 ? `<span class="text-amber-700 font-medium">📍地点${noteCount}</span>` : ''}
               </div>
               <span class="text-[10px] ${exp.is_public ? 'text-emerald-600' : 'text-slate-400'} font-medium">
@@ -2419,13 +2667,17 @@
       lucide.createIcons();
     }
 
-    function createExpeditionPin(hexColor) {
+    function createExpeditionPin(hexColor, segNumber = null) {
+      const innerHtml = (segNumber !== null && segNumber !== undefined)
+        ? `<circle cx="16" cy="15" r="8.5" fill="white"/>
+           <text x="16" y="19" text-anchor="middle" fill="${hexColor}" font-size="11" font-weight="800" font-family="'JetBrains Mono', sans-serif">${segNumber}</text>`
+        : `<circle cx="16" cy="15" r="6" fill="white"/>`;
       return L.divIcon({
         className: 'custom-pin-wrapper',
         html: `
           <svg width="30" height="38" viewBox="0 0 32 40" fill="none" style="filter: drop-shadow(0 3px 4px rgba(0,0,0,0.35));">
             <path d="M16 0C7.163 0 0 7.163 0 16C0 27.5 16 40 16 40C16 40 32 27.5 32 16C32 7.163 24.837 0 16 0Z" fill="${hexColor}"/>
-            <circle cx="16" cy="15" r="6" fill="white"/>
+            ${innerHtml}
           </svg>
         `,
         iconSize: [30, 38],
@@ -2447,28 +2699,215 @@
       });
     }
 
-    // ルートポリラインはフィルタ・データ変更時のみ描画（Canvas描画により高速）
+    // ルートポリラインはフィルタ・データ変更時のみ描画（Canvas描画＋MultiLineString対応）
     function renderMapRoutes(expList) {
       routesLayerGroup.clearLayers();
+      routeLayersByRecordId.clear();
+
       expList.forEach(exp => {
-        if (exp.route && exp.route.length > 1) {
-          const hex = getCategoryHex(exp.category);
-          const line = L.polyline(exp.route, {
+        const segs = getExpeditionSegments(exp);
+        if (segs.length === 0) return;
+        const hex = getCategoryHex(exp.category);
+        const lines = [];
+        const distLabel = exp.distance_km ? ` / ${exp.distance_km}km` : '';
+
+        segs.forEach((segPts, segIdx) => {
+          const segLabel = segs.length > 1 ? ` / 区間${segIdx + 1}/${segs.length}` : '';
+          const tipHtml = `[${exp.trip_id}] ${exp.title}（${exp.start_date}${distLabel}${segLabel}）`;
+          const line = L.polyline(segPts, {
             color: hex,
-            weight: 4.5,
-            opacity: 0.88
+            weight: 4.0,
+            opacity: 0.85
           });
-          line.bindTooltip(`[${exp.trip_id}] ${exp.title}（${exp.camp_type || ''}・${exp.category}）`, { sticky: true });
-          line.on('click', () => openDetailDrawer(exp.trip_id, false));
+          line.bindTooltip(tipHtml, { sticky: true });
+          line.on('mouseover', () => setHoveredRecord(exp.record_id));
+          line.on('mouseout', () => clearHoveredRecord(exp.record_id));
+          line.on('click', () => openDetailDrawer(exp.record_id, false));
           line.addTo(routesLayerGroup);
+          lines.push(line);
+        });
+
+        routeLayersByRecordId.set(exp.record_id, lines);
+      });
+
+      updateRouteHighlight();
+    }
+
+    // ホバー・詳細表示中のルート強調表示＆他ルート減光／単独表示
+    function setHoveredRecord(recordId) {
+      if (hoveredRecordId === recordId) return;
+      hoveredRecordId = recordId;
+      updateRouteHighlight();
+    }
+
+    function clearHoveredRecord(recordId) {
+      if (hoveredRecordId !== recordId) return;
+      hoveredRecordId = null;
+      updateRouteHighlight();
+    }
+
+    function toggleIsolateActiveRoute() {
+      if (!currentDetailRecordId) return;
+      isIsolateActiveRoute = !isIsolateActiveRoute;
+      updateRouteHighlight();
+      updateIsolateButtonsUI();
+      showToast(isIsolateActiveRoute ? '選択中の山行ルートのみ表示しています' : '他の山行ルートも表示に戻しました');
+    }
+
+    function updateIsolateButtonsUI() {
+      const detailBtn = document.getElementById('detail-isolate-btn');
+      const detailLbl = document.getElementById('detail-isolate-label');
+      const mapBtn = document.getElementById('map-focus-isolate-btn');
+
+      if (detailBtn && detailLbl) {
+        if (isIsolateActiveRoute) {
+          detailBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-twv-700 bg-twv-700 hover:bg-twv-800 text-white transition shrink-0 flex items-center gap-1';
+          detailLbl.textContent = '全ルートを表示';
+        } else {
+          detailBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-twv-400 bg-white hover:bg-twv-100 text-twv-900 transition shrink-0 flex items-center gap-1';
+          detailLbl.textContent = '他ルートを隠す';
+        }
+      }
+      if (mapBtn) {
+        if (isIsolateActiveRoute) {
+          mapBtn.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold border border-twv-700 bg-twv-700 text-white hover:bg-twv-800 transition shrink-0';
+          mapBtn.textContent = '全ルート表示';
+        } else {
+          mapBtn.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold border border-twv-300 bg-twv-50 text-twv-800 hover:bg-twv-100 transition shrink-0';
+          mapBtn.textContent = '他ルートを隠す';
+        }
+      }
+    }
+
+    function updateMapFocusBar() {
+      const bar = document.getElementById('map-focus-bar');
+      if (!bar) return;
+      const activeExp = getExpeditionByRecordId(currentDetailRecordId);
+      if (!activeExp) {
+        bar.classList.add('hidden');
+        return;
+      }
+      const hex = getCategoryHex(activeExp.category);
+      document.getElementById('map-focus-dot').style.background = hex;
+      document.getElementById('map-focus-label').textContent = `[${activeExp.trip_id}] ${activeExp.title}（${activeExp.start_date}）`;
+      bar.classList.remove('hidden');
+      updateIsolateButtonsUI();
+    }
+
+    function updateMarkerFocusStyles() {
+      const focusId = hoveredRecordId || currentDetailRecordId;
+      const hideOthers = Boolean(isIsolateActiveRoute && currentDetailRecordId && !hoveredRecordId);
+
+      markerByRecordId.forEach((markers, recId) => {
+        const list = Array.isArray(markers) ? markers : [markers];
+        list.forEach(marker => {
+          if (!focusId) {
+            marker.setOpacity(1);
+            marker.setZIndexOffset(0);
+          } else if (recId === focusId) {
+            marker.setOpacity(1);
+            marker.setZIndexOffset(1000);
+          } else {
+            marker.setOpacity(hideOthers ? 0 : 0.25);
+            marker.setZIndexOffset(0);
+          }
+        });
+      });
+    }
+
+    function updateSidebarActiveCardStyles() {
+      document.querySelectorAll('#record-list .record-card').forEach(el => {
+        const isActive = el.dataset.recordId === currentDetailRecordId;
+        el.classList.toggle('border-twv-600', isActive);
+        el.classList.toggle('ring-2', isActive);
+        el.classList.toggle('ring-twv-500/40', isActive);
+        el.classList.toggle('bg-emerald-50/30', isActive);
+        el.classList.toggle('border-slate-200', !isActive);
+      });
+    }
+
+    function updateRouteHighlight() {
+      highlightLayerGroup.clearLayers();
+      const focusId = hoveredRecordId || currentDetailRecordId;
+      const hideOthers = Boolean(isIsolateActiveRoute && currentDetailRecordId && !hoveredRecordId);
+
+      if (!focusId) {
+        routeLayersByRecordId.forEach(lines => {
+          lines.forEach(line => line.setStyle({ opacity: 0.85, weight: 4.0 }));
+        });
+        updateMarkerFocusStyles();
+        updateMapFocusBar();
+        return;
+      }
+
+      routeLayersByRecordId.forEach((lines, recId) => {
+        if (recId === focusId) {
+          // 下地ラインはクリック・ホバー判定維持のため透過で残し、強調線は上位レイヤーに描画
+          lines.forEach(line => line.setStyle({ opacity: 0.01, weight: 9.0 }));
+        } else if (hideOthers) {
+          lines.forEach(line => line.setStyle({ opacity: 0, weight: 0 }));
+        } else {
+          lines.forEach(line => line.setStyle({ opacity: 0.14, weight: 2.2 }));
         }
       });
+
+      const targetExp = lastFilteredExp.find(e => e.record_id === focusId) || getExpeditionByRecordId(focusId);
+      if (targetExp) {
+        const segs = getExpeditionSegments(targetExp);
+        const hex = getCategoryHex(targetExp.category);
+
+        // 1. 白ハロー（縁取り）を全区間分先に描画
+        segs.forEach(segPts => {
+          L.polyline(segPts, {
+            color: '#ffffff',
+            weight: 9.5,
+            opacity: 0.96,
+            interactive: false
+          }).addTo(highlightLayerGroup);
+        });
+
+        // 2. 強調カラー太線を最前面に描画
+        segs.forEach(segPts => {
+          L.polyline(segPts, {
+            color: hex,
+            weight: 5.5,
+            opacity: 1.0,
+            interactive: false
+          }).addTo(highlightLayerGroup);
+        });
+
+        // 3. 各区間の開始点（緑）・終了点（赤）ドットを表示
+        segs.forEach(segPts => {
+          const startPt = segPts[0];
+          const endPt = segPts[segPts.length - 1];
+          L.circleMarker(startPt, {
+            radius: 5.5,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: '#10b981',
+            fillOpacity: 1,
+            interactive: false
+          }).addTo(highlightLayerGroup);
+          L.circleMarker(endPt, {
+            radius: 5.5,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: '#f43f5e',
+            fillOpacity: 1,
+            interactive: false
+          }).addTo(highlightLayerGroup);
+        });
+      }
+
+      updateMarkerFocusStyles();
+      updateMapFocusBar();
     }
 
     // 山行ピン・地点ピンはズーム・表示範囲に応じてビューポート内のみ軽量描画
     function renderMapPins(expList, notesList) {
       markersLayerGroup.clearLayers();
       fieldNotesLayerGroup.clearLayers();
+      markerByRecordId.clear();
 
       const zoom = map.getZoom();
       const showExpPins = zoom >= 10;
@@ -2479,21 +2918,40 @@
 
       if (showExpPins) {
         expList.forEach(exp => {
-          if (!viewBounds.contains([exp.lat, exp.lng])) return;
           const hex = getCategoryHex(exp.category);
-          const marker = L.marker([exp.lat, exp.lng], {
-            icon: createExpeditionPin(hex)
+          const pinPoints = getExpeditionPinPoints(exp);
+          const createdMarkers = [];
+
+          pinPoints.forEach(pt => {
+            if (isNaN(pt.lat) || isNaN(pt.lng)) return;
+            if (!viewBounds.contains([pt.lat, pt.lng])) return;
+            const isSegPin = pt.segIndex >= 0;
+            const segNum = isSegPin ? (pt.segIndex + 1) : null;
+            const marker = L.marker([pt.lat, pt.lng], {
+              icon: createExpeditionPin(hex, segNum)
+            });
+
+            const segBadgeHtml = isSegPin
+              ? ` <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;">区間 ${segNum}/${pt.segTotal}${pt.segDistKm ? `・約${pt.segDistKm}km` : ''}</span>`
+              : '';
+            const distPart = exp.distance_km ? ` / 計${exp.distance_km}km` : '';
+            marker.bindTooltip(
+              `<div style="font-size:11px;line-height:1.4;">
+                <span style="font-family:monospace;font-weight:700;color:#334155;">[${exp.trip_id}]</span> <strong>${exp.title}</strong>${segBadgeHtml}<br>
+                <span style="color:#64748b;">${exp.start_date}${exp.end_date && exp.end_date !== exp.start_date ? `〜${exp.end_date.slice(5)}` : ''}${distPart} / ${exp.area} / ${exp.camp_type || '個人山行'} / ${exp.category}</span>
+              </div>`,
+              { direction: 'top', offset: [0, -32] }
+            );
+            marker.on('mouseover', () => setHoveredRecord(exp.record_id));
+            marker.on('mouseout', () => clearHoveredRecord(exp.record_id));
+            marker.on('click', () => openDetailDrawer(exp.record_id, false));
+            marker.addTo(markersLayerGroup);
+            createdMarkers.push(marker);
           });
 
-          marker.bindTooltip(
-            `<div style="font-size:11px;line-height:1.4;">
-              <span style="font-family:monospace;font-weight:700;color:#334155;">[${exp.trip_id}]</span> <strong>${exp.title}</strong><br>
-              <span style="color:#64748b;">${exp.start_date} / ${exp.area} / ${exp.camp_type || '個人山行'} / ${exp.category}</span>
-            </div>`,
-            { direction: 'top', offset: [0, -32] }
-          );
-          marker.on('click', () => openDetailDrawer(exp.trip_id, false));
-          marker.addTo(markersLayerGroup);
+          if (createdMarkers.length > 0) {
+            markerByRecordId.set(exp.record_id, createdMarkers);
+          }
         });
       }
 
@@ -2542,6 +3000,8 @@
           m.addTo(fieldNotesLayerGroup);
         });
       }
+
+      updateMarkerFocusStyles();
     }
 
     function fitAllFeatures() {
@@ -2566,11 +3026,13 @@
       else sb.classList.add('-translate-x-full');
     }
 
-    function openDetailDrawer(tripId, shouldZoom = true) {
-      const exp = expeditions.find(e => e.trip_id === tripId);
+    function openDetailDrawer(recordId, shouldZoom = true) {
+      const exp = getExpeditionByRecordId(recordId);
       if (!exp) return;
-      currentDetailTripId = tripId;
+      currentDetailRecordId = exp.record_id;
+      hoveredRecordId = null;
       const hex = getCategoryHex(exp.category);
+      const segs = getExpeditionSegments(exp);
 
       document.getElementById('detail-badges').innerHTML = `
         <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-twv-800 text-emerald-200 border border-twv-600">${exp.trip_id}</span>
@@ -2579,6 +3041,7 @@
         <span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${exp.is_public ? 'bg-emerald-500/30 text-emerald-100 border border-emerald-400/40' : 'bg-amber-500/30 text-amber-100 border border-amber-400/40'}">
           ${exp.is_public ? '一般公開可' : '部内限定'}
         </span>
+        ${segs.length > 1 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/30 text-sky-100 border border-sky-400/40">${segs.length}区間分割</span>` : ''}
       `;
 
       document.getElementById('detail-title').textContent = exp.title;
@@ -2615,6 +3078,30 @@
       document.getElementById('detail-dist').textContent = exp.distance_km ? `${exp.distance_km} km` : '-';
       document.getElementById('detail-ascent').textContent = exp.ascent_m ? `+${exp.ascent_m} m` : '-';
       document.getElementById('detail-descent').textContent = exp.descent_m ? `-${exp.descent_m} m` : '-';
+
+      const segBox = document.getElementById('detail-segments-box');
+      const segBtnsEl = document.getElementById('detail-segments-buttons');
+      const segPinCb = document.getElementById('detail-pin-per-segment-cb');
+      if (segBox && segBtnsEl && segPinCb) {
+        if (segs.length > 1) {
+          segBox.classList.remove('hidden');
+          segPinCb.checked = exp.pin_per_segment !== false;
+          segBtnsEl.innerHTML = segs.map((segPts, idx) => {
+            const segKm = calcSegmentDistanceKm(segPts);
+            return `
+              <button type="button" onclick="zoomToDetailSegment(${idx})"
+                class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-twv-100 text-twv-900 border border-twv-300 flex items-center gap-1 transition">
+                <span class="w-4 h-4 rounded-full text-white text-[10px] font-mono inline-flex items-center justify-center" style="background:${hex};">${idx + 1}</span>
+                <span>区間${idx + 1}</span>
+                <span class="text-[10px] font-mono text-slate-500">(${segKm}km)</span>
+              </button>
+            `;
+          }).join('');
+        } else {
+          segBox.classList.add('hidden');
+          segBtnsEl.innerHTML = '';
+        }
+      }
 
       const relatedNotes = fieldNotes.filter(n => {
         if (!noteHasTrip(n, exp.trip_id)) return false;
@@ -2663,6 +3150,9 @@
       document.getElementById('detail-drawer').classList.remove('translate-x-full');
       toggleSidebar(false);
 
+      updateSidebarActiveCardStyles();
+      updateRouteHighlight();
+      updateIsolateButtonsUI();
       if (shouldZoom) zoomToCurrentDetail();
       lucide.createIcons();
     }
@@ -2670,16 +3160,47 @@
     function closeDetailDrawer() {
       document.getElementById('detail-backdrop').classList.add('hidden');
       document.getElementById('detail-drawer').classList.add('translate-x-full');
+      currentDetailRecordId = null;
+      hoveredRecordId = null;
+      isIsolateActiveRoute = false;
+      updateSidebarActiveCardStyles();
+      updateRouteHighlight();
+      updateIsolateButtonsUI();
     }
 
     function zoomToCurrentDetail() {
-      const exp = expeditions.find(e => e.trip_id === currentDetailTripId);
+      const exp = getExpeditionByRecordId(currentDetailRecordId);
       if (!exp) return;
-      if (exp.route && exp.route.length > 1) {
-        map.fitBounds(L.latLngBounds(exp.route).pad(0.25), { maxZoom: 14 });
+      const pts = getAllRoutePoints(exp);
+      if (pts.length > 1) {
+        map.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 14 });
       } else {
         map.setView([exp.lat, exp.lng], 13);
       }
+    }
+
+    function zoomToDetailSegment(segIndex) {
+      const exp = getExpeditionByRecordId(currentDetailRecordId);
+      if (!exp) return;
+      const segs = getExpeditionSegments(exp);
+      const segPts = segs[segIndex];
+      if (!segPts || segPts.length < 2) return;
+      map.fitBounds(L.latLngBounds(segPts).pad(0.25), { maxZoom: 14 });
+      showToast(`区間 ${segIndex + 1}/${segs.length} へズームしました`);
+    }
+
+    function toggleCurrentPinPerSegment(checked) {
+      const exp = getExpeditionByRecordId(currentDetailRecordId);
+      if (!exp) return;
+      exp.pin_per_segment = Boolean(checked);
+      if (!isPublicPreview) {
+        dirtyYears.add(Number(exp.fiscal_year));
+        manifestDirty = true;
+        updateDataSourceBadge();
+        rebuildFilterControls();
+      }
+      renderMapPins(lastFilteredExp, lastFilteredNotes);
+      showToast(checked ? '分割区間ごとに山行ピンを表示します' : '代表座標に山行ピンを1本のみ表示します');
     }
 
     function focusNoteOnMap(lat, lng) {
@@ -2812,11 +3333,6 @@ function detectAreaFromCoords(lat, lng) {
         })).filter(w => !isNaN(w.lat) && !isNaN(w.lng));
 
         const rawPoints = [];
-        const cumDist = [0];
-        let totalDistM = 0;
-        let ascentM = 0;
-        let descentM = 0;
-
         nodes.forEach(n => {
           const lat = parseFloat(n.getAttribute('lat'));
           const lng = parseFloat(n.getAttribute('lon'));
@@ -2826,17 +3342,6 @@ function detectAreaFromCoords(lat, lng) {
           const ele = eleText ? parseFloat(eleText) : null;
           const timeText = n.querySelector('time')?.textContent;
           const timeMs = timeText ? Date.parse(timeText) : null;
-
-          if (rawPoints.length > 0) {
-            const prev = rawPoints[rawPoints.length - 1];
-            totalDistM += calcDistanceMeters(prev.lat, prev.lng, lat, lng);
-            cumDist.push(totalDistM);
-            if (ele !== null && prev.ele !== null) {
-              const diff = ele - prev.ele;
-              if (diff > 1.5) ascentM += diff;
-              if (diff < -1.5) descentM += Math.abs(diff);
-            }
-          }
           rawPoints.push({ lat, lng, ele, timeMs });
         });
 
@@ -2874,21 +3379,17 @@ function detectAreaFromCoords(lat, lng) {
         parsedGpxState = {
           fileName,
           rawPoints,
-          cumDist,
-          totalDistM,
-          distanceKm: Number((totalDistM / 1000).toFixed(1)),
-          ascentM: Math.round(ascentM),
-          descentM: Math.round(descentM),
+          distanceKm: 0,
+          ascentM: 0,
+          descentM: 0,
           durationStr,
           matchedWaypoints,
+          processedSegments: [],
           processedRoute: []
         };
 
         document.getElementById('gpx-status-box').classList.remove('hidden');
         document.getElementById('gpx-loaded-name').textContent = fileName;
-        document.getElementById('gpx-res-dist').textContent = `${parsedGpxState.distanceKm}km`;
-        document.getElementById('gpx-res-up').textContent = `+${parsedGpxState.ascentM}m`;
-        document.getElementById('gpx-res-down').textContent = `-${parsedGpxState.descentM}m`;
         document.getElementById('gpx-res-time').textContent = durationStr;
 
         const wpBox = document.getElementById('gpx-waypoints-detected');
@@ -2921,60 +3422,142 @@ function detectAreaFromCoords(lat, lng) {
       previewLayerGroup.clearLayers();
       document.getElementById('gpx-file-input').value = '';
       document.getElementById('gpx-status-box').classList.add('hidden');
+      const jumpInfoEl = document.getElementById('gpx-jump-info');
+      if (jumpInfoEl) jumpInfoEl.classList.add('hidden');
+    }
+
+    function handleJumpSplitSettingChange() {
+      if (parsedGpxState) {
+        refreshGpxSimplification();
+      }
     }
 
     function refreshGpxSimplification() {
       if (!parsedGpxState) return;
       const trimStartPct = parseInt(document.getElementById('gpx-trim-start-slider').value, 10) || 0;
       const trimEndPct = parseInt(document.getElementById('gpx-trim-end-slider').value, 10) || 0;
+      const jumpSplitKm = Number(document.getElementById('form-jump-split-km')?.value ?? DEFAULT_JUMP_SPLIT_KM);
+      const jumpThresholdM = jumpSplitKm > 0 ? jumpSplitKm * 1000 : Infinity;
 
-      const { rawPoints, cumDist, totalDistM, matchedWaypoints } = parsedGpxState;
-      const trimStartM = totalDistM * (trimStartPct / 100);
-      const trimEndM = totalDistM * (trimEndPct / 100);
+      const { rawPoints, matchedWaypoints } = parsedGpxState;
+      // 飛び区間を除外した歩行累積距離・標高差を計算
+      const cumDist = [0];
+      let walkDistM = 0;
+      let ascentM = 0;
+      let descentM = 0;
+      let jumpCount = 0;
+      let skippedJumpM = 0;
+      const breakIndices = new Set();
 
+      for (let i = 1; i < rawPoints.length; i++) {
+        const prev = rawPoints[i - 1];
+        const cur = rawPoints[i];
+        const d = calcDistanceMeters(prev.lat, prev.lng, cur.lat, cur.lng);
+        if (d >= jumpThresholdM) {
+          breakIndices.add(i);
+          jumpCount++;
+          skippedJumpM += d;
+          cumDist.push(walkDistM);
+        } else {
+          walkDistM += d;
+          cumDist.push(walkDistM);
+          if (cur.ele !== null && prev.ele !== null) {
+            const diff = cur.ele - prev.ele;
+            if (diff > 1.5) ascentM += diff;
+            if (diff < -1.5) descentM += Math.abs(diff);
+          }
+        }
+      }
+
+      parsedGpxState.distanceKm = Number((walkDistM / 1000).toFixed(1));
+      parsedGpxState.ascentM = Math.round(ascentM);
+      parsedGpxState.descentM = Math.round(descentM);
+      document.getElementById('gpx-res-dist').textContent = `${parsedGpxState.distanceKm}km`;
+      document.getElementById('gpx-res-up').textContent = `+${parsedGpxState.ascentM}m`;
+      document.getElementById('gpx-res-down').textContent = `-${parsedGpxState.descentM}m`;
+
+      const trimStartM = walkDistM * (trimStartPct / 100);
+      const trimEndM = walkDistM * (trimEndPct / 100);
       document.getElementById('gpx-trim-start-val').textContent = `${trimStartPct}% (${(trimStartM / 1000).toFixed(1)} km)`;
       document.getElementById('gpx-trim-end-val').textContent = `${trimEndPct}% (${(trimEndM / 1000).toFixed(1)} km)`;
 
       let startIdx = 0;
       let endIdx = rawPoints.length - 1;
-
-      if (trimStartM > 0 && totalDistM > trimStartM + trimEndM + 100) {
+      if (trimStartM > 0 && walkDistM > trimStartM + trimEndM + 100) {
         while (startIdx < rawPoints.length - 2 && cumDist[startIdx] < trimStartM) startIdx++;
       }
-      if (trimEndM > 0 && totalDistM > trimStartM + trimEndM + 100) {
-        while (endIdx > startIdx + 1 && (totalDistM - cumDist[endIdx]) < trimEndM) endIdx--;
+      if (trimEndM > 0 && walkDistM > trimStartM + trimEndM + 100) {
+        while (endIdx > startIdx + 1 && (walkDistM - cumDist[endIdx]) < trimEndM) endIdx--;
       }
 
-      const anchors = new Set([startIdx, endIdx]);
-      (matchedWaypoints || []).forEach(wp => {
-        if (wp.trackIndex >= startIdx && wp.trackIndex <= endIdx) anchors.add(wp.trackIndex);
-      });
-      const sortedAnchors = Array.from(anchors).sort((a, b) => a - b);
-
-      const step = Math.max(1, Math.ceil((endIdx - startIdx + 1) / 350));
-      const simplified = [];
-      for (let a = 0; a < sortedAnchors.length - 1; a++) {
-        for (let i = sortedAnchors[a]; i < sortedAnchors[a + 1]; i += step) {
-          simplified.push([rawPoints[i].lat, rawPoints[i].lng]);
+      // トリミング範囲を飛び境界で区間分割し、各区間ごとに通過地点アンカーを保持して間引き
+      const rawRanges = [];
+      let segStart = startIdx;
+      for (let i = startIdx + 1; i <= endIdx; i++) {
+        if (breakIndices.has(i)) {
+          if (i - 1 > segStart) rawRanges.push([segStart, i - 1]);
+          segStart = i;
         }
       }
-      const last = sortedAnchors[sortedAnchors.length - 1];
-      simplified.push([rawPoints[last].lat, rawPoints[last].lng]);
+      if (endIdx > segStart) rawRanges.push([segStart, endIdx]);
+      if (rawRanges.length === 0 && endIdx > startIdx) rawRanges.push([startIdx, endIdx]);
 
-      parsedGpxState.processedRoute = simplified;
+      const totalRangePts = rawRanges.reduce((s, r) => s + (r[1] - r[0] + 1), 0);
+      const step = Math.max(1, Math.ceil(totalRangePts / 350));
+      const processedSegments = [];
+      const flatRoute = [];
+      let keptWaypointsCount = 0;
+
+      rawRanges.forEach(([rStart, rEnd]) => {
+        const anchors = new Set([rStart, rEnd]);
+        (matchedWaypoints || []).forEach(wp => {
+          if (wp.trackIndex >= rStart && wp.trackIndex <= rEnd) {
+            anchors.add(wp.trackIndex);
+            keptWaypointsCount++;
+          }
+        });
+        const sortedAnchors = Array.from(anchors).sort((a, b) => a - b);
+        const segSimplified = [];
+        for (let a = 0; a < sortedAnchors.length - 1; a++) {
+          for (let i = sortedAnchors[a]; i < sortedAnchors[a + 1]; i += step) {
+            segSimplified.push([rawPoints[i].lat, rawPoints[i].lng]);
+          }
+        }
+        const lastIdx = sortedAnchors[sortedAnchors.length - 1];
+        segSimplified.push([rawPoints[lastIdx].lat, rawPoints[lastIdx].lng]);
+        if (segSimplified.length >= 2) {
+          processedSegments.push(segSimplified);
+          segSimplified.forEach(pt => flatRoute.push(pt));
+        }
+      });
+
+      parsedGpxState.processedSegments = processedSegments;
+      parsedGpxState.processedRoute = flatRoute;
+
+      const totalPts = flatRoute.length;
       document.getElementById('gpx-simplify-info').textContent =
-        `描画点数: ${simplified.length}点（通過地点${Math.max(0, sortedAnchors.length - 2)}箇所保持）`;
+        `描画点数: ${totalPts}点（${processedSegments.length}区間・通過地点${keptWaypointsCount}箇所保持）`;
 
-      const center = simplified[Math.floor(simplified.length / 2)] || simplified[0];
-      if (center) {
-        document.getElementById('form-lat').value = center[0].toFixed(5);
-        document.getElementById('form-lng').value = center[1].toFixed(5);
+      const jumpInfoEl = document.getElementById('gpx-jump-info');
+      if (jumpInfoEl) {
+        if (jumpCount > 0) {
+          jumpInfoEl.textContent = `長大な飛びを ${jumpCount} 箇所検出し ${processedSegments.length} 区間に自動分割しました（移動直線 計 ${(skippedJumpM / 1000).toFixed(1)} km を非表示・総距離から除外）`;
+          jumpInfoEl.classList.remove('hidden');
+        } else {
+          jumpInfoEl.classList.add('hidden');
+        }
       }
+
+      const center = computeRepresentativeCoord(processedSegments, 35.8555, 138.9438);
+      document.getElementById('form-lat').value = center[0].toFixed(5);
+      document.getElementById('form-lng').value = center[1].toFixed(5);
 
       previewLayerGroup.clearLayers();
       const cat = document.getElementById('form-category').value;
       const hex = getCategoryHex(cat);
-      L.polyline(simplified, { color: hex, weight: 5, dashArray: '6,6' }).addTo(previewLayerGroup);
+      processedSegments.forEach(segPts => {
+        L.polyline(segPts, { color: hex, weight: 5, dashArray: '6,6' }).addTo(previewLayerGroup);
+      });
     }
 
     // =========================================================================
@@ -2982,7 +3565,7 @@ function detectAreaFromCoords(lat, lng) {
     // =========================================================================
     function openAddExpeditionModal() {
       syncMasterDrivenSelects();
-      document.getElementById('form-edit-trip-id').value = '';
+      document.getElementById('form-edit-record-id').value = '';
       document.getElementById('exp-modal-title').textContent = '新規山行記録の登録';
       document.getElementById('form-delete-exp-btn').classList.add('hidden');
       document.getElementById('expedition-form').reset();
@@ -2993,6 +3576,8 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('form-start-date').value = today;
       document.getElementById('form-end-date').value = today;
       document.getElementById('form-public').value = 'true';
+      document.getElementById('form-jump-split-km').value = String(DEFAULT_JUMP_SPLIT_KM);
+      document.getElementById('form-pin-per-segment').checked = true;
 
       clearGpxState();
       document.getElementById('expedition-modal').classList.remove('hidden');
@@ -3000,12 +3585,12 @@ function detectAreaFromCoords(lat, lng) {
     }
 
     function openEditExpeditionModal() {
-      const exp = expeditions.find(e => e.trip_id === currentDetailTripId);
+      const exp = getExpeditionByRecordId(currentDetailRecordId);
       if (!exp) return;
 
       syncMasterDrivenSelects();
-      document.getElementById('form-edit-trip-id').value = exp.trip_id;
-      document.getElementById('exp-modal-title').textContent = `山行記録の編集 [${exp.trip_id}]`;
+      document.getElementById('form-edit-record-id').value = exp.record_id;
+      document.getElementById('exp-modal-title').textContent = `山行記録の編集 [${exp.trip_id}] ${exp.title}`;
       document.getElementById('form-delete-exp-btn').classList.remove('hidden');
 
       document.getElementById('form-trip-id').value = exp.trip_id;
@@ -3022,6 +3607,15 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('form-lat').value = exp.lat;
       document.getElementById('form-lng').value = exp.lng;
 
+      const splitVal = (exp.jump_split_km !== undefined && exp.jump_split_km !== null) ? String(exp.jump_split_km) : String(DEFAULT_JUMP_SPLIT_KM);
+      const splitSel = document.getElementById('form-jump-split-km');
+      if (Array.from(splitSel.options).some(o => o.value === splitVal)) {
+        splitSel.value = splitVal;
+      } else {
+        splitSel.value = String(DEFAULT_JUMP_SPLIT_KM);
+      }
+      document.getElementById('form-pin-per-segment').checked = exp.pin_per_segment !== false;
+
       clearGpxState();
       closeDetailDrawer();
       document.getElementById('expedition-modal').classList.remove('hidden');
@@ -3036,7 +3630,7 @@ function detectAreaFromCoords(lat, lng) {
 
     async function handleSaveExpedition(e) {
       e.preventDefault();
-      const editOldId = document.getElementById('form-edit-trip-id').value;
+      const editRecordId = document.getElementById('form-edit-record-id').value;
       const tripId = document.getElementById('form-trip-id').value.trim();
       const fiscalYear = Number(document.getElementById('form-fiscal-year').value);
       const category = document.getElementById('form-category').value;
@@ -3050,17 +3644,36 @@ function detectAreaFromCoords(lat, lng) {
       const fbDocUrl = document.getElementById('form-fb-url').value.trim();
       const lat = parseFloat(document.getElementById('form-lat').value);
       const lng = parseFloat(document.getElementById('form-lng').value);
+      const jumpSplitKm = Number(document.getElementById('form-jump-split-km')?.value ?? DEFAULT_JUMP_SPLIT_KM);
+      const pinPerSegment = document.getElementById('form-pin-per-segment')?.checked !== false;
 
       // 未読込の既存年度へ保存・移動する場合は、上書き消失を防ぐため先に既存年度データを読み込む
       if (expeditionsManifest && !loadedYears.has(fiscalYear)) {
         await loadYearsData([fiscalYear]);
       }
 
-      const existingIdx = editOldId ? expeditions.findIndex(x => x.trip_id === editOldId) : -1;
+      const existingIdx = editRecordId ? expeditions.findIndex(x => x.record_id === editRecordId) : -1;
       const prevExp = existingIdx !== -1 ? expeditions[existingIdx] : null;
       const prevYear = prevExp ? Number(prevExp.fiscal_year) : null;
+      const prevTripId = prevExp ? prevExp.trip_id : null;
+      const recordId = prevExp ? prevExp.record_id : generateUniqueRecordId(tripId);
+
+      let routeSegments = [];
+      if (parsedGpxState) {
+        routeSegments = parsedGpxState.processedSegments || [];
+      } else if (prevExp) {
+        const prevSegs = getExpeditionSegments(prevExp);
+        if (prevSegs.length > 0 && Number(prevExp.jump_split_km ?? DEFAULT_JUMP_SPLIT_KM) !== jumpSplitKm) {
+          routeSegments = resplitSegments(prevSegs, jumpSplitKm).segments;
+        } else {
+          routeSegments = prevSegs;
+        }
+      }
+      const flatRoute = [];
+      routeSegments.forEach(seg => seg.forEach(pt => flatRoute.push(pt)));
 
       const recordObj = {
+        record_id: recordId,
         trip_id: tripId,
         fiscal_year: fiscalYear,
         category,
@@ -3077,15 +3690,19 @@ function detectAreaFromCoords(lat, lng) {
         is_public: isPublic,
         plan_doc_url: planDocUrl,
         fb_doc_url: fbDocUrl,
-        route: parsedGpxState ? parsedGpxState.processedRoute : (prevExp?.route ?? [])
+        jump_split_km: jumpSplitKm,
+        pin_per_segment: pinPerSegment,
+        routeSegments,
+        route: flatRoute
       };
 
       if (existingIdx !== -1) {
         expeditions[existingIdx] = recordObj;
-        if (editOldId !== tripId) {
+        // 他に同じ旧計画書IDを持つ記録が存在しない場合のみ、地点ピンの紐づけIDも追従変更
+        if (prevTripId && prevTripId !== tripId && !expeditions.some(x => x.trip_id === prevTripId)) {
           fieldNotes.forEach(n => {
             (n.logs || []).forEach(l => {
-              if (l.trip_id === editOldId) {
+              if (l.trip_id === prevTripId) {
                 l.trip_id = tripId;
                 fieldNotesDirty = true;
               }
@@ -3109,7 +3726,7 @@ function detectAreaFromCoords(lat, lng) {
       updateDataSourceBadge();
       rebuildFilterControls();
       applyFilters();
-      openDetailDrawer(tripId, true);
+      openDetailDrawer(recordId, true);
       showToast(existingIdx !== -1 ? `山行記録 [${tripId}] を更新しました（GeoJSON出力から保存してください）` : `新規山行記録 [${tripId}] を登録しました（GeoJSON出力から保存してください）`);
     }
 
@@ -3198,7 +3815,8 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('note-lng').value = note.lng;
       document.getElementById('note-observed-date').value = new Date().toISOString().slice(0, 10);
       document.getElementById('note-description').value = '';
-      populateNoteTripIdSelect(defaultTripId || currentDetailTripId || '');
+      const activeTripId = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
+      populateNoteTripIdSelect(defaultTripId || activeTripId);
 
       editingNoteLogs = JSON.parse(JSON.stringify(note.logs || []));
       renderNoteLogsEditor();
@@ -3245,40 +3863,44 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('toggle-fieldnotes-layer').checked = true;
       closeNoteModal();
       applyFilters();
-      if (currentDetailTripId && noteHasTrip(noteObj, currentDetailTripId)) {
-        openDetailDrawer(currentDetailTripId, false);
+      const activeExpAfterSave = getExpeditionByRecordId(currentDetailRecordId);
+      if (activeExpAfterSave && noteHasTrip(noteObj, activeExpAfterSave.trip_id)) {
+        openDetailDrawer(currentDetailRecordId, false);
       }
       showToast(editId ? '地点ピンと山行ログを更新しました' : '新しい地点ピンを地図に配置しました');
     }
 
     function handleDeleteExpedition() {
-      const editOldId = document.getElementById('form-edit-trip-id').value;
-      if (!editOldId) return;
-      const target = expeditions.find(e => e.trip_id === editOldId);
+      const editRecordId = document.getElementById('form-edit-record-id').value;
+      if (!editRecordId) return;
+      const target = getExpeditionByRecordId(editRecordId);
       const removedYear = target ? Number(target.fiscal_year) : null;
-      expeditions = expeditions.filter(e => e.trip_id !== editOldId);
+      const removedLabel = target ? `[${target.trip_id}] ${target.title}` : editRecordId;
+      expeditions = expeditions.filter(e => e.record_id !== editRecordId);
       if (removedYear) {
         dirtyYears.add(removedYear);
         manifestDirty = true;
       }
-      currentDetailTripId = null;
+      currentDetailRecordId = null;
+      hoveredRecordId = null;
+      isIsolateActiveRoute = false;
       closeExpeditionModal();
       updateDataSourceBadge();
       rebuildFilterControls();
       applyFilters();
-      showToast(`山行記録 [${editOldId}] を削除しました（GeoJSON出力から反映してください）`);
+      showToast(`山行記録 ${removedLabel} を削除しました（GeoJSON出力から反映してください）`);
     }
 
     // =========================================================================
     // 12. 汎用地点ピンの任意プロット・編集・削除モーダル
     // =========================================================================
     function startPinPlotting() {
-      presetPinTripId = currentDetailTripId || '';
+      presetPinTripId = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
       startLocationPicking('pin');
     }
 
     function startPinPlottingForTrip() {
-      presetPinTripId = currentDetailTripId || '';
+      presetPinTripId = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
       closeDetailDrawer();
       startLocationPicking('pin');
     }
@@ -3322,8 +3944,16 @@ function detectAreaFromCoords(lat, lng) {
 
     function populateNoteTripIdSelect(selectedId) {
       const sel = document.getElementById('note-trip-id');
-      sel.innerHTML = `<option value="">(汎用地点・山行紐づけなし)</option>` +
-        expeditions.map(e => `<option value="${e.trip_id}" ${e.trip_id === selectedId ? 'selected' : ''}>${e.trip_id} (${e.title})</option>`).join('');
+      const grouped = new Map();
+      expeditions.forEach(e => {
+        if (!grouped.has(e.trip_id)) grouped.set(e.trip_id, new Set());
+        if (e.title) grouped.get(e.trip_id).add(e.title);
+      });
+      const optionsHtml = Array.from(grouped.entries()).map(([tid, titles]) => {
+        const label = Array.from(titles).join(' / ');
+        return `<option value="${tid}" ${tid === selectedId ? 'selected' : ''}>${tid} (${label})</option>`;
+      }).join('');
+      sel.innerHTML = `<option value="">(汎用地点・山行紐づけなし)</option>` + optionsHtml;
     }
 
     function handleDeleteFieldNote() {
@@ -3334,7 +3964,7 @@ function detectAreaFromCoords(lat, lng) {
       updateDirtyExportBadge();
       closeNoteModal();
       applyFilters();
-      if (currentDetailTripId) openDetailDrawer(currentDetailTripId, false);
+      if (currentDetailRecordId) openDetailDrawer(currentDetailRecordId, false);
       showToast('地点ピンを削除しました');
     }
 
@@ -3358,13 +3988,29 @@ function detectAreaFromCoords(lat, lng) {
       return {
         type: 'FeatureCollection',
         features: yearItems.map(exp => {
-          const hasLine = exp.route && exp.route.length > 1;
+          const segs = getExpeditionSegments(exp);
+          let geometry;
+          if (segs.length > 1) {
+            geometry = {
+              type: 'MultiLineString',
+              coordinates: segs.map(seg => seg.map(pt => [roundCoord(pt[1]), roundCoord(pt[0])]))
+            };
+          } else if (segs.length === 1) {
+            geometry = {
+              type: 'LineString',
+              coordinates: segs[0].map(pt => [roundCoord(pt[1]), roundCoord(pt[0])])
+            };
+          } else {
+            geometry = {
+              type: 'Point',
+              coordinates: [roundCoord(exp.lng), roundCoord(exp.lat)]
+            };
+          }
           return {
             type: 'Feature',
-            geometry: hasLine
-              ? { type: 'LineString', coordinates: exp.route.map(pt => [roundCoord(pt[1]), roundCoord(pt[0])]) }
-              : { type: 'Point', coordinates: [roundCoord(exp.lng), roundCoord(exp.lat)] },
+            geometry,
             properties: {
+              record_id: exp.record_id,
               trip_id: exp.trip_id,
               fiscal_year: year,
               category: exp.category,
@@ -3380,7 +4026,9 @@ function detectAreaFromCoords(lat, lng) {
               lng: roundCoord(exp.lng),
               is_public: exp.is_public,
               plan_doc_url: exp.plan_doc_url,
-              fb_doc_url: exp.fb_doc_url
+              fb_doc_url: exp.fb_doc_url,
+              jump_split_km: (exp.jump_split_km !== undefined && exp.jump_split_km !== null) ? Number(exp.jump_split_km) : DEFAULT_JUMP_SPLIT_KM,
+              pin_per_segment: exp.pin_per_segment !== false
             }
           };
         })
@@ -3602,7 +4250,7 @@ function detectAreaFromCoords(lat, lng) {
           }
 
           allImported.forEach(item => {
-            const idx = expeditions.findIndex(x => x.trip_id === item.trip_id);
+            const idx = expeditions.findIndex(x => x.record_id === item.record_id);
             if (idx !== -1) expeditions[idx] = item;
             else expeditions.push(item);
             const y = Number(item.fiscal_year);
@@ -3791,7 +4439,7 @@ function detectAreaFromCoords(lat, lng) {
             if (existing) {
               openEditNoteModal(existing.note_id);
             } else {
-              openAddNoteModal(wp.lat, wp.lng, currentDetailTripId || '');
+              openAddNoteModal(wp.lat, wp.lng, getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '');
               document.getElementById('note-title').value = wp.name;
               const cfg = getPinTypeConfig('登山口');
               document.getElementById('note-type').value = cfg.name;
