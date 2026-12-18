@@ -950,8 +950,8 @@
         <!-- TWV計画書・報告書メタデータ -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">計画書ID <span class="text-red-500">*</span></label>
-            <input type="text" id="form-trip-id" required placeholder="例: twv2025_47" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs">
+            <label class="block text-xs font-bold text-slate-700 mb-1">計画書ID <span class="text-[10px] font-normal text-slate-400">（任意）</span></label>
+            <input type="text" id="form-trip-id" placeholder="例: twv2025_47（空欄・記号可）" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">年度<span class="text-red-500">*</span></label>
@@ -1314,10 +1314,10 @@
         "西上州 (妙義〜両神)",
         "奥秩父 (雲取山以西)",
         "奥武蔵・奥多摩・大菩薩",
+        "房総",
         "丹沢・道志・伊豆",
         "伊豆諸島",
         "小笠原諸島",
-        "房総",
         "富士・御坂・天子・身延・安倍奥",
         "頸城・戸隠",
         "北アルプス後立山",
@@ -1335,8 +1335,8 @@
         "四国",
         "九州",
         "南西諸島",
-        "海外",
-        "その他の地域"
+        "その他の地域",
+        "海外"
       ],
       "areaBounds": [
         {
@@ -1630,6 +1630,7 @@
         "夏藪",
         "偵察",
         "デポ",
+        "岩トレ",
         "夏合宿",
         "秋企画",
         "秋藪",
@@ -1641,13 +1642,14 @@
         "岩合宿",
         "沢L養成",
         "沢合宿",
-        "sL企画",
+        "沢sL企画",
         "雪訓",
         "歩き",
         "スキー",
         "年越し",
         "プレツアー",
         "三月合宿",
+        "残雪",
         "個人山行"
       ],
       "campTypeCategories": {
@@ -1667,7 +1669,10 @@
           "藪"
         ],
         "デポ": [
-          "藪",
+          "道",
+          "藪"
+        ],
+        "岩トレ": [
           "道"
         ],
         "夏合宿": [
@@ -1714,7 +1719,7 @@
         "沢合宿": [
           "沢"
         ],
-        "sL企画": [
+        "沢sL企画": [
           "沢"
         ],
         "雪訓": [
@@ -1730,6 +1735,9 @@
           "冬"
         ],
         "プレツアー": [
+          "冬"
+        ],
+        "残雪": [
           "冬"
         ]
       },
@@ -1946,6 +1954,7 @@
     }
 
     function noteHasTrip(note, tripId) {
+      if (!tripId) return false;
       return (note.logs || []).some(l => l.trip_id === tripId);
     }
 
@@ -1990,6 +1999,7 @@
     let manifestDirty = false;
     let fieldNotesDirty = false;
     let masterConfigDirty = false;
+    let masterConfigLoadError = null;
 
     let appMode = 'main';
     let isAdminUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
@@ -2182,16 +2192,23 @@
     // 4. マスター設定の読み込み・保存・同期（data/master_config.json を正とする）
     // =========================================================================
     async function loadMasterConfiguration() {
+      masterConfigLoadError = null;
       // 1. リポジトリの data/master_config.json を最優先で取得（ファイル差し替えだけで自動反映）
       try {
         const res = await fetch('./data/master_config.json', { cache: 'no-store' });
         if (res.ok) {
-          const json = await res.json();
-          masterConfig = normalizeMasterConfig(json);
+          const rawText = await res.text();
           try {
-            localStorage.setItem(MASTER_STORAGE_KEY, JSON.stringify(masterConfig));
-          } catch (_) {}
-          return;
+            const json = JSON.parse(rawText);
+            masterConfig = normalizeMasterConfig(json);
+            try {
+              localStorage.setItem(MASTER_STORAGE_KEY, JSON.stringify(masterConfig));
+            } catch (_) {}
+            return;
+          } catch (parseErr) {
+            console.error('data/master_config.json のJSON構文エラー:', parseErr);
+            masterConfigLoadError = 'data/master_config.json のJSON構文エラーのため既定設定で起動しました';
+          }
         }
       } catch (_) {}
 
@@ -2358,7 +2375,7 @@
           .join('');
         mapAreaZoomSel.innerHTML = `
           <option value="">地域を表示...</option>
-          <option value="__default__">標準表示（近畿・中部〜南東北）</option>
+          <option value="__default__">標準表示</option>
           <optgroup label="入山地域へズーム">${areaOptions}</optgroup>
         `;
         mapAreaZoomSel.value = '';
@@ -2601,7 +2618,7 @@
         const catPillsHtml = masterConfig.categories.map(cat => {
           const active = linkedCats.includes(cat.name);
           return `
-            <button type="button" onclick="toggleCampTypeCategory('${ct}', '${cat.name}')"
+            <button type="button" onclick="toggleCampTypeCategory('${escapeJsAttr(ct)}', '${escapeJsAttr(cat.name)}')"
               class="px-1.5 py-0.5 rounded text-[10px] font-bold border transition flex items-center gap-1 ${
                 active
                   ? 'text-white border-transparent shadow-2xs'
@@ -3062,10 +3079,10 @@
         const firstPt = routeSegments[0]?.[0] || [lat, lng];
         const lastSeg = routeSegments[routeSegments.length - 1];
         const lastPt = lastSeg?.[lastSeg.length - 1] || [lat, lng];
-        const tripId = p.trip_id || 'twv_unknown';
+        const tripId = String(p.trip_id ?? '').trim();
         let recordId = p.record_id ? String(p.record_id) : '';
         if (!recordId) {
-          const fp = `${tripId}_${p.start_date || ''}_${Number(firstPt[0]).toFixed(4)}_${Number(firstPt[1]).toFixed(4)}_${Number(lastPt[0]).toFixed(4)}_${Number(lastPt[1]).toFixed(4)}`;
+          const fp = `${tripId || 'notrip'}_${p.start_date || ''}_${Number(firstPt[0]).toFixed(4)}_${Number(firstPt[1]).toFixed(4)}_${Number(lastPt[0]).toFixed(4)}_${Number(lastPt[1]).toFixed(4)}`;
           recordId = 'rec_' + fp.replace(/[^a-zA-Z0-9_-]/g, '_');
         }
         if (usedIds.has(recordId)) {
@@ -3239,7 +3256,7 @@
       const catContainer = document.getElementById('category-filter-chips');
       catContainer.innerHTML = masterConfig.categories.map(cat => {
         const active = selectedCategories.has(cat.name);
-        const safeCat = escapeAttr(cat.name);
+        const safeCat = escapeJsAttr(cat.name);
         const hex = getCategoryHex(cat.name);
         const theme = getAccessibleCategoryTheme(hex);
         const chipStyle = active
@@ -3281,7 +3298,7 @@
         const ct = item.name;
         const active = selectedCampTypes.has(ct);
         const linked = item.linkedCats || [];
-        const safeCt = escapeAttr(ct);
+        const safeCt = escapeJsAttr(ct);
 
         let activeStyle = '';
         let dotsHtml = '';
@@ -3921,7 +3938,7 @@
           wp.area || '',
           wp.pref || ''
         ].filter(Boolean).join(' / ');
-        const safeId = String(wp.id).replace(/'/g, "\\'");
+        const safeId = escapeJsAttr(wp.id);
         return `
           <button type="button" onmousedown="selectPeakById('${safeId}')"
             class="w-full text-left px-3 py-2 hover:bg-emerald-50 flex items-center justify-between gap-2 transition text-xs">
@@ -4050,7 +4067,7 @@
         return true;
       });
 
-      const visibleTripIds = new Set(filteredExp.map(e => e.trip_id));
+      const visibleTripIds = new Set(filteredExp.map(e => e.trip_id).filter(Boolean));
       const filteredNotes = fieldNotes.filter(n => {
         const pinCfg = getPinTypeConfig(n.note_type);
         if (isPublicPreview && pinCfg.hideInPublic) return false;
@@ -4091,8 +4108,21 @@
       renderExpeditionList(lastFilteredExp);
     }
 
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function escapeAttr(str) {
-      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function escapeJsAttr(str) {
+      return escapeHtml(escapeAttr(str));
     }
 
     function renderExpeditionList(list) {
@@ -4109,9 +4139,11 @@
         return;
       }
 
-      // 同一計画書IDが複数件ある場合の識別補助用カウント
+      // 同一計画書IDが複数件ある場合の識別補助用カウント（空欄は除外）
       const tripIdCounts = {};
-      list.forEach(e => { tripIdCounts[e.trip_id] = (tripIdCounts[e.trip_id] || 0) + 1; });
+      list.forEach(e => {
+        if (e.trip_id) tripIdCounts[e.trip_id] = (tripIdCounts[e.trip_id] || 0) + 1;
+      });
 
       const visibleList = list.slice(0, displayedRecordLimit);
       const remaining = list.length - visibleList.length;
@@ -4123,11 +4155,14 @@
         const hasRoute = segs.length > 0;
         const dateRangeText = formatTripDateRange(exp.start_date, exp.end_date);
         const campTypeLabel = exp.camp_type || '個人山行';
-        const safeRecId = escapeAttr(exp.record_id);
+        const safeRecId = escapeJsAttr(exp.record_id);
         const isActive = exp.record_id === currentDetailRecordId;
-        const isDupTrip = tripIdCounts[exp.trip_id] > 1;
+        const isDupTrip = Boolean(exp.trip_id && tripIdCounts[exp.trip_id] > 1);
+        const tripIdBadgeHtml = exp.trip_id
+          ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(exp.trip_id)}</span>`
+          : '';
         return `
-          <article data-record-id="${safeRecId}"
+          <article data-record-id="${escapeHtml(exp.record_id)}"
             onclick="openDetailDrawer('${safeRecId}', true)"
             onmouseenter="setHoveredRecord('${safeRecId}')"
             onmouseleave="clearHoveredRecord('${safeRecId}')"
@@ -4135,15 +4170,15 @@
             class="record-card bg-white p-3 rounded-xl border border-l-4 ${isActive ? 'border-twv-600 ring-2 ring-twv-500/40 bg-emerald-50/30 shadow-md' : 'border-slate-200 hover:border-twv-500 hover:shadow-md'} cursor-pointer transition group">
             <div class="flex items-center justify-between gap-1.5 mb-1.5">
               <div class="flex items-center gap-1 flex-wrap">
-                <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${exp.trip_id}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white" style="background:${getAccessibleCategoryTheme(hex).chipBg};">${exp.category}</span>
-                <span class="text-[11px] font-semibold text-slate-600">${exp.area}</span>
+                ${tripIdBadgeHtml}
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white" style="background:${getAccessibleCategoryTheme(hex).chipBg};">${escapeHtml(exp.category)}</span>
+                <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(exp.area)}</span>
               </div>
               ${isDupTrip && exp.distance_km ? `<span class="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">${exp.distance_km}km</span>` : ''}
             </div>
 
             <h3 class="font-bold text-sm text-slate-800 group-hover:text-twv-700 transition line-clamp-1 mb-1">
-              <span>${campTypeLabel}</span><span class="mx-1.5 text-slate-300 font-normal">|</span><span>${exp.title}</span>
+              <span>${escapeHtml(campTypeLabel)}</span><span class="mx-1.5 text-slate-300 font-normal">|</span><span>${escapeHtml(exp.title)}</span>
             </h3>
 
             <div class="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 mb-2">
@@ -4237,7 +4272,8 @@
 
         segs.forEach((segPts, segIdx) => {
           const segLabel = segs.length > 1 ? ` / 区間${segIdx + 1}/${segs.length}` : '';
-          const tipHtml = `[${exp.trip_id}] ${exp.title}（${exp.start_date}${distLabel}${segLabel}）`;
+          const tipIdPrefix = exp.trip_id ? `[${escapeHtml(exp.trip_id)}] ` : '';
+          const tipHtml = `${tipIdPrefix}${escapeHtml(exp.title)}（${escapeHtml(exp.start_date)}${distLabel}${segLabel}）`;
           const line = L.polyline(segPts, {
             color: hex,
             weight: 4.0,
@@ -4327,7 +4363,8 @@
       }
       const hex = getCategoryHex(activeExp.category);
       document.getElementById('map-focus-dot').style.background = hex;
-      document.getElementById('map-focus-label').textContent = `[${activeExp.trip_id}] ${activeExp.title}（${activeExp.start_date}）`;
+      const focusIdPrefix = activeExp.trip_id ? `[${activeExp.trip_id}] ` : '';
+      document.getElementById('map-focus-label').textContent = `${focusIdPrefix}${activeExp.title}（${activeExp.start_date}）`;
       bar.classList.remove('hidden');
       updateIsolateButtonsUI();
     }
@@ -4473,10 +4510,11 @@
               ? ` <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;">区間 ${segNum}/${pt.segTotal}${pt.segDistKm ? `・約${pt.segDistKm}km` : ''}</span>`
               : '';
             const distPart = exp.distance_km ? ` / 計${exp.distance_km}km` : '';
+            const markerIdSpan = exp.trip_id ? `<span style="font-family:monospace;font-weight:700;color:#334155;">[${escapeHtml(exp.trip_id)}]</span> ` : '';
             marker.bindTooltip(
               `<div style="font-size:11px;line-height:1.4;">
-                <span style="font-family:monospace;font-weight:700;color:#334155;">[${exp.trip_id}]</span> <strong>${exp.title}</strong>${segBadgeHtml}<br>
-                <span style="color:#64748b;">${exp.start_date}${exp.end_date && exp.end_date !== exp.start_date ? `〜${exp.end_date.slice(5)}` : ''}${distPart} / ${exp.area} / ${exp.camp_type || '個人山行'} / ${exp.category}</span>
+                ${markerIdSpan}<strong>${escapeHtml(exp.title)}</strong>${segBadgeHtml}<br>
+                <span style="color:#64748b;">${escapeHtml(exp.start_date)}${exp.end_date && exp.end_date !== exp.start_date ? `〜${escapeHtml(exp.end_date.slice(5))}` : ''}${distPart} / ${escapeHtml(exp.area)} / ${escapeHtml(exp.camp_type || '個人山行')} / ${escapeHtml(exp.category)}</span>
               </div>`,
               { direction: 'top', offset: [0, -32] }
             );
@@ -4509,25 +4547,25 @@
               ? sortedLogs.map(l => `
                 <div style="border-top:1px solid #e2e8f0;padding-top:5px;margin-top:5px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#64748b;margin-bottom:2px;">
-                    <span style="font-family:monospace;font-weight:700;color:#2f6651;">${l.trip_id || '汎用記録'}</span>
-                    <span>${l.observed_date || ''} / ${l.reliability || ''}</span>
+                    <span style="font-family:monospace;font-weight:700;color:#2f6651;">${escapeHtml(l.trip_id || '汎用記録')}</span>
+                    <span>${escapeHtml(l.observed_date || '')} / ${escapeHtml(l.reliability || '')}</span>
                   </div>
-                  <p style="margin:0;color:#334155;line-height:1.4;">${l.description}</p>
+                  <p style="margin:0;color:#334155;line-height:1.4;">${escapeHtml(l.description)}</p>
                 </div>
               `).join('')
               : `<p style="margin:4px 0 0;color:#94a3b8;font-size:11px;">記録はまだありません</p>`;
 
             const editBtnHtml = !isPublicPreview
-              ? `<button onclick="openEditNoteModal('${note.note_id}')" style="margin-top:8px;width:100%;padding:5px 8px;background:#d97706;color:#ffffff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">編集・山行ログを追記</button>`
+              ? `<button onclick="openEditNoteModal('${escapeJsAttr(note.note_id)}')" style="margin-top:8px;width:100%;padding:5px 8px;background:#d97706;color:#ffffff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">編集・山行ログを追記</button>`
               : '';
 
             const popupHtml = `
               <div style="font-family:'Noto Sans JP',sans-serif;font-size:12px;min-width:220px;max-width:290px;max-height:290px;overflow-y:auto;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-                  <span style="font-weight:700;color:#1e293b;">${cfg.emoji} ${cfg.name}</span>
+                  <span style="font-weight:700;color:#1e293b;">${escapeHtml(cfg.emoji)} ${escapeHtml(cfg.name)}</span>
                   <span style="font-size:10px;background:#f1f5f9;padding:1px 6px;border-radius:4px;font-weight:600;">${sortedLogs.length}件</span>
                 </div>
-                ${note.title ? `<div style="font-weight:700;color:#0f172a;margin-bottom:3px;">${note.title}</div>` : ''}
+                ${note.title ? `<div style="font-weight:700;color:#0f172a;margin-bottom:3px;">${escapeHtml(note.title)}</div>` : ''}
                 ${logsHtml}
                 ${editBtnHtml}
               </div>
@@ -4575,7 +4613,7 @@
       if (!areaName) return;
       if (areaName === '__default__') {
         resetToDefaultMapView();
-        showToast('標準範囲（近畿・中部〜南東北）を表示しました');
+        showToast('標準範囲を表示しました');
         return;
       }
 
@@ -4679,12 +4717,12 @@
       }
 
       document.getElementById('detail-badges').innerHTML = `
-        <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/25 text-white border border-white/25">${exp.trip_id}</span>
+        ${exp.trip_id ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/25 text-white border border-white/25">${escapeHtml(exp.trip_id)}</span>` : ''}
         <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-white text-slate-900 inline-flex items-center gap-1 shadow-2xs">
           <span class="w-2 h-2 rounded-full shrink-0" style="background:${theme.base};"></span>
-          <span>${exp.category}</span>
+          <span>${escapeHtml(exp.category)}</span>
         </span>
-        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded" style="background:${theme.tintBg};color:${theme.tintText};">${exp.camp_type || '個人山行'}</span>
+        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded" style="background:${theme.tintBg};color:${theme.tintText};">${escapeHtml(exp.camp_type || '個人山行')}</span>
         ${!exp.is_public ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/60">部内限定</span>` : ''}
         ${segs.length > 1 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/15 text-white border border-white/35">${segs.length}区間</span>` : ''}
       `;
@@ -4761,18 +4799,18 @@
       } else {
         notesEl.innerHTML = relatedNotes.map(n => {
           const cfg = getPinTypeConfig(n.note_type);
-          const tripLogs = (n.logs || []).filter(l => l.trip_id === exp.trip_id);
+          const tripLogs = exp.trip_id ? (n.logs || []).filter(l => l.trip_id === exp.trip_id) : [];
           const otherCount = (n.logs || []).length - tripLogs.length;
           return `
             <div class="p-3 rounded-xl border border-slate-200 bg-white hover:border-twv-500 transition space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <div onclick="focusNoteOnMap(${n.lat}, ${n.lng})" class="flex items-center gap-1.5 cursor-pointer flex-wrap">
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded text-white" style="background:${cfg.bg};">${cfg.emoji} ${cfg.name}</span>
-                  ${n.title ? `<span class="text-xs font-bold text-slate-800">${n.title}</span>` : ''}
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded text-white" style="background:${cfg.bg};">${escapeHtml(cfg.emoji)} ${escapeHtml(cfg.name)}</span>
+                  ${n.title ? `<span class="text-xs font-bold text-slate-800">${escapeHtml(n.title)}</span>` : ''}
                   ${otherCount > 0 ? `<span class="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">他山行${otherCount}件</span>` : ''}
                 </div>
                 ${canEdit ? `
-                  <button onclick="openEditNoteModal('${n.note_id}', '${exp.trip_id}')" class="text-[11px] text-amber-700 hover:underline font-bold flex items-center gap-0.5 shrink-0">
+                  <button onclick="openEditNoteModal('${escapeJsAttr(n.note_id)}', '${escapeJsAttr(exp.trip_id)}')" class="text-[11px] text-amber-700 hover:underline font-bold flex items-center gap-0.5 shrink-0">
                     <i data-lucide="pencil" class="w-3 h-3"></i>編集/追記
                   </button>
                 ` : `
@@ -4781,8 +4819,8 @@
               </div>
               ${tripLogs.map(l => `
                 <div onclick="focusNoteOnMap(${n.lat}, ${n.lng})" class="text-xs text-slate-700 leading-relaxed cursor-pointer border-l-2 border-emerald-400 pl-2">
-                  <span class="text-[10px] font-bold text-slate-500 mr-1.5">${l.observed_date || ''} [${l.reliability || '記録'}]</span>
-                  ${l.description}
+                  <span class="text-[10px] font-bold text-slate-500 mr-1.5">${escapeHtml(l.observed_date || '')} [${escapeHtml(l.reliability || '記録')}]</span>
+                  ${escapeHtml(l.description)}
                 </div>
               `).join('')}
             </div>
@@ -5291,7 +5329,7 @@ function detectAreaFromCoords(lat, lng) {
 
       syncMasterDrivenSelects();
       document.getElementById('form-edit-record-id').value = exp.record_id;
-      document.getElementById('exp-modal-title').textContent = `山行記録の編集 [${exp.trip_id}] ${exp.title}`;
+      document.getElementById('exp-modal-title').textContent = `山行記録の編集 ${exp.trip_id ? `[${exp.trip_id}] ` : ''}${exp.title}`;
       document.getElementById('form-delete-exp-btn').classList.remove('hidden');
 
       document.getElementById('form-trip-id').value = exp.trip_id;
@@ -5428,7 +5466,8 @@ function detectAreaFromCoords(lat, lng) {
       rebuildFilterControls();
       applyFilters();
       openDetailDrawer(recordId, true);
-      showToast(existingIdx !== -1 ? `山行記録 [${tripId}] を更新しました（GeoJSON出力から保存してください）` : `新規山行記録 [${tripId}] を登録しました（GeoJSON出力から保存してください）`);
+      const savedLabel = tripId ? `[${tripId}]` : `「${title}」`;
+      showToast(existingIdx !== -1 ? `山行記録 ${savedLabel} を更新しました（GeoJSON出力から保存してください）` : `新規山行記録 ${savedLabel} を登録しました（GeoJSON出力から保存してください）`);
     }
 
     function renderNoteLogsEditor() {
@@ -5445,13 +5484,13 @@ function detectAreaFromCoords(lat, lng) {
         <div class="p-2.5 bg-white border border-slate-200 rounded-lg space-y-1 text-xs">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">${l.trip_id || '汎用記録'}</span>
-              <span class="text-[10px] text-slate-500">${l.observed_date || ''}</span>
-              <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-semibold">${l.reliability || ''}</span>
+              <span class="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(l.trip_id || '汎用記録')}</span>
+              <span class="text-[10px] text-slate-500">${escapeHtml(l.observed_date || '')}</span>
+              <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-semibold">${escapeHtml(l.reliability || '')}</span>
             </div>
             <button type="button" onclick="removeLogFromCurrentNote(${idx})" class="text-[10px] text-red-500 hover:underline font-semibold">削除</button>
           </div>
-          <p class="text-slate-700 leading-relaxed">${l.description}</p>
+          <p class="text-slate-700 leading-relaxed">${escapeHtml(l.description)}</p>
         </div>
       `).join('');
     }
@@ -5576,7 +5615,7 @@ function detectAreaFromCoords(lat, lng) {
       if (!editRecordId) return;
       const target = getExpeditionByRecordId(editRecordId);
       const removedYear = target ? Number(target.fiscal_year) : null;
-      const removedLabel = target ? `[${target.trip_id}] ${target.title}` : editRecordId;
+      const removedLabel = target ? `${target.trip_id ? `[${target.trip_id}] ` : ''}${target.title}` : editRecordId;
       expeditions = expeditions.filter(e => e.record_id !== editRecordId);
       if (removedYear) {
         dirtyYears.add(removedYear);
@@ -5647,12 +5686,13 @@ function detectAreaFromCoords(lat, lng) {
       const sel = document.getElementById('note-trip-id');
       const grouped = new Map();
       expeditions.forEach(e => {
+        if (!e.trip_id) return;
         if (!grouped.has(e.trip_id)) grouped.set(e.trip_id, new Set());
         if (e.title) grouped.get(e.trip_id).add(e.title);
       });
       const optionsHtml = Array.from(grouped.entries()).map(([tid, titles]) => {
         const label = Array.from(titles).join(' / ');
-        return `<option value="${tid}" ${tid === selectedId ? 'selected' : ''}>${tid} (${label})</option>`;
+        return `<option value="${escapeHtml(tid)}" ${tid === selectedId ? 'selected' : ''}>${escapeHtml(tid)} (${escapeHtml(label)})</option>`;
       }).join('');
       sel.innerHTML = `<option value="">(汎用地点・山行紐づけなし)</option>` + optionsHtml;
     }
@@ -6233,6 +6273,9 @@ function detectAreaFromCoords(lat, lng) {
       await loadMasterConfiguration();
       await loadPeaksGeoJson();
       await loadInitialGeoJsonData();
+      if (masterConfigLoadError) {
+        showToast(masterConfigLoadError);
+      }
       syncAppViewportHeight();
       updateZoomPeaks();
       updateAdminButtonIcon();
