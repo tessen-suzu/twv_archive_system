@@ -117,11 +117,14 @@
     }
     @media (max-width: 639px) {
       #map-workspace.detail-panel-open #detail-toggle-tab {
-        bottom: 52%;
+        bottom: 58%;
       }
+      /* スマホで詳細シート展開中は右下コントロール・一覧ボタンを一時退避して上部地図を広く確保 */
       #map-workspace.detail-panel-open #map-right-controls,
       #map-workspace.detail-panel-open #mobile-list-btn {
-        bottom: calc(52% + 48px);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(12px);
       }
       #map-workspace.detail-tab-visible #map-right-controls,
       #map-workspace.detail-tab-visible #mobile-list-btn {
@@ -176,15 +179,16 @@
 </head>
 <body class="bg-slate-50 text-slate-800 flex flex-col h-screen antialiased">
 
-  <!-- メインヘッダー -->
-  <header class="bg-twv-900 text-white shadow-md z-30 shrink-0 h-14 px-3 sm:px-4 flex items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="bg-twv-700 p-1.5 rounded-lg border border-twv-600 shrink-0">
-        <i data-lucide="compass" class="w-5 h-5 text-emerald-300"></i>
+  <!-- メインヘッダー（スマホでも圧迫しないスリム設計） -->
+  <header class="bg-twv-900 text-white shadow-md z-30 shrink-0 h-12 sm:h-14 px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="bg-twv-700 p-1 sm:p-1.5 rounded-lg border border-twv-600 shrink-0">
+        <i data-lucide="compass" class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-300"></i>
       </div>
       <div class="min-w-0">
-        <h1 class="font-bold text-sm sm:text-base tracking-wide leading-tight flex items-center gap-2 truncate">
-          <span class="truncate">TWV 山行記録アーカイブ</span>
+        <h1 class="font-bold text-xs sm:text-base tracking-wide leading-tight flex items-center gap-2 truncate">
+          <span class="sm:hidden truncate">TWV アーカイブ</span>
+          <span class="hidden sm:inline truncate">TWV 山行記録アーカイブ</span>
           <span id="data-source-badge" class="hidden xl:inline-flex items-center gap-1 text-[10px] font-mono bg-twv-800 text-emerald-200 px-2 py-0.5 rounded-full border border-twv-600 shrink-0">
             読込中...
           </span>
@@ -192,8 +196,19 @@
       </div>
     </div>
 
-    <!-- 右側コントロール：公開プレビュー & 2段階モードスイッチ（地図・アーカイブ / 管理画面） -->
-    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <!-- 右側コントロール：登録・出力メニュー（折りたたみ式）＆公開プレビュー＆モード切替 -->
+    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+      <!-- 登録・出力ツールバー開閉ボタン（通常閲覧時はバナーを非表示にして画面を広く確保） -->
+      <button type="button" id="btn-toggle-action-toolbar" onclick="toggleActionToolbar()"
+        class="flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-500/60 shadow-2xs transition shrink-0"
+        title="山行登録・地点ピン追加・GeoJSON入出力メニューを開く">
+        <i data-lucide="plus-square" class="w-3.5 h-3.5 text-emerald-200"></i>
+        <span class="hidden sm:inline">登録・出力</span>
+        <span class="sm:hidden">登録</span>
+        <span id="header-dirty-badge" class="hidden bg-amber-400 text-slate-950 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full leading-tight">0</span>
+        <i id="action-toolbar-chevron" data-lucide="chevron-down" class="w-3 h-3 text-emerald-200 transition-transform"></i>
+      </button>
+
       <!-- 公開範囲プレビュー切替 -->
       <button id="btn-public-preview" onclick="togglePublicPreview()" class="hidden md:flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-twv-800 hover:bg-twv-700 text-twv-100 border border-twv-700 transition shrink-0" title="一般公開・新歓用表示のプレビュー切替">
         <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-300"></i>
@@ -201,52 +216,44 @@
       </button>
 
       <!-- 2段階モードスイッチ：地図・アーカイブ / 管理画面 -->
-      <div class="flex items-center bg-twv-950/90 p-0.5 rounded-xl border border-twv-600 shadow-inner shrink-0" role="group" aria-label="アプリモード切替">
-        <button id="mode-btn-main" onclick="setAppMode('main')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1.5 transition shrink-0">
+      <div class="flex items-center bg-twv-950/90 p-0.5 rounded-lg sm:rounded-xl border border-twv-600 shadow-inner shrink-0" role="group" aria-label="アプリモード切替">
+        <button id="mode-btn-main" onclick="setAppMode('main')" class="px-2 sm:px-3 py-1 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1 transition shrink-0">
           <i data-lucide="map" class="w-3.5 h-3.5"></i>
-          <span>地図・アーカイブ</span>
+          <span class="hidden sm:inline">地図・アーカイブ</span>
+          <span class="sm:hidden">地図</span>
         </button>
-        <button id="mode-btn-admin" onclick="setAppMode('admin')" class="px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1.5 transition shrink-0">
+        <button id="mode-btn-admin" onclick="setAppMode('admin')" class="px-2 sm:px-3 py-1 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1 transition shrink-0">
           <i id="mode-btn-admin-icon" data-lucide="lock" class="w-3.5 h-3.5"></i>
-          <span>管理画面</span>
+          <span class="hidden sm:inline">管理画面</span>
+          <span class="sm:hidden">管理</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- 統合アクションツールバー（外部公開プレビュー時・管理画面時は非表示） -->
-  <div id="action-toolbar" class="bg-white border-b border-slate-200 px-3 sm:px-4 py-1.5 z-20 shrink-0 shadow-2xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="hidden lg:flex items-center gap-2 text-xs text-slate-600">
-        <span class="inline-flex items-center gap-1 bg-twv-50 text-twv-800 border border-twv-200 px-2 py-0.5 rounded font-bold text-[11px]">
-          <i data-lucide="sparkles" class="w-3 h-3 text-emerald-600"></i>
-          統合アーカイブ
-        </span>
-        <span class="text-slate-500">地図の閲覧・検索・新規山行登録・地点ピン追加・編集をこの画面でそのまま行えます</span>
-      </div>
+  <!-- 登録・出力アクションバー（初期非表示・ヘッダー「登録・出力」ボタンで展開） -->
+  <div id="action-toolbar" class="hidden bg-white border-b border-slate-200 px-2.5 sm:px-4 py-2 z-[28] shrink-0 shadow-md">
+    <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end gap-1.5 sm:gap-2">
+      <button type="button" onclick="toggleActionToolbar(false); openAddExpeditionModal()" class="bg-twv-700 hover:bg-twv-800 active:bg-twv-900 text-white text-xs font-bold px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg shadow-2xs flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="route" class="w-3.5 h-3.5 text-emerald-300 shrink-0"></i>
+        <span class="truncate">新規山行登録 (GPX)</span>
+      </button>
 
-      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <button onclick="openAddExpeditionModal()" class="bg-twv-700 hover:bg-twv-800 active:bg-twv-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition">
-          <i data-lucide="route" class="w-3.5 h-3.5 text-emerald-300"></i>
-          <span>新規山行登録 (GPX)</span>
-        </button>
+      <button type="button" id="btn-plot-note" onclick="toggleActionToolbar(false); startPinPlotting()" class="bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg shadow-2xs flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="map-pin-plus" class="w-3.5 h-3.5 shrink-0"></i>
+        <span class="truncate">地点ピンを打つ</span>
+      </button>
 
-        <button id="btn-plot-note" onclick="startPinPlotting()" class="bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition">
-          <i data-lucide="map-pin-plus" class="w-3.5 h-3.5"></i>
-          <span>地点ピンを地図に打つ</span>
-        </button>
+      <button type="button" onclick="toggleActionToolbar(false); openImportModal()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold px-2.5 py-2 sm:py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition" title="既存のGeoJSONファイルを読み込む">
+        <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-600 shrink-0"></i>
+        <span>GeoJSON読込</span>
+      </button>
 
-        <button onclick="openImportModal()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition" title="既存のGeoJSONファイルを読み込む">
-          <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-600"></i>
-          <span class="hidden sm:inline">GeoJSON読込</span>
-        </button>
-
-        <button id="btn-open-export" onclick="openExportModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-2xs flex items-center gap-1.5 transition" title="GitHub更新用の年度別GeoJSON・マニフェストを書き出す">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>GeoJSON出力</span>
-          <span id="dirty-export-badge" class="hidden ml-0.5 bg-amber-400 text-slate-950 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full leading-tight">0</span>
-        </button>
-      </div>
+      <button type="button" id="btn-open-export" onclick="toggleActionToolbar(false); openExportModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg shadow-2xs flex items-center justify-center gap-1.5 transition" title="GitHub更新用の年度別GeoJSON・マニフェストを書き出す">
+        <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
+        <span>GeoJSON出力</span>
+        <span id="dirty-export-badge" class="hidden ml-0.5 bg-amber-400 text-slate-950 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full leading-tight">0</span>
+      </button>
     </div>
   </div>
 
@@ -255,19 +262,20 @@
   <!-- ======================================================================= -->
   <div id="map-workspace" class="flex-1 flex relative overflow-hidden">
 
-    <!-- 左サイドバー（横断検索・フィルタ＆一覧） -->
-    <aside id="sidebar" class="fixed inset-y-14 left-0 w-full sm:w-[410px] bg-white border-r border-slate-200 z-20 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-300 ease-in-out shadow-xl lg:shadow-none">
+    <!-- 左サイドバー（横断検索・フィルタ＆一覧 / スマホは全画面ドロワー） -->
+    <aside id="sidebar" class="fixed inset-x-0 top-12 bottom-0 sm:top-14 sm:inset-x-auto sm:left-0 sm:w-[400px] bg-white border-r border-slate-200 z-40 lg:z-20 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-300 ease-in-out shadow-2xl lg:shadow-none">
 
       <!-- 検索・絞り込みコントロールバー（常時表示・検索欄全体の折りたたみ対応） -->
       <div class="px-2.5 py-2 bg-slate-100/90 border-b border-slate-200 shrink-0 space-y-1.5">
         <!-- スマホ用ヘッダー＆公開プレビュー切替 -->
         <div class="flex items-center justify-between lg:hidden pb-1.5 border-b border-slate-200">
-          <button onclick="togglePublicPreview()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 flex items-center gap-1">
-            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+          <button onclick="togglePublicPreview()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 flex items-center gap-1">
+            <i data-lucide="eye" class="w-3.5 h-3.5 text-twv-700"></i>
             <span id="mobile-public-label">表示切替: 部内表示</span>
           </button>
-          <button onclick="toggleSidebar(false)" class="p-1 text-slate-500 hover:bg-slate-200 rounded-lg">
-            <i data-lucide="x" class="w-5 h-5"></i>
+          <button onclick="toggleSidebar(false)" class="px-2.5 py-1 text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-200 rounded-lg flex items-center gap-1">
+            <span>地図へ戻る</span>
+            <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
 
@@ -397,8 +405,8 @@
             </div>
           </div>
         </div>
-        
-        <!-- 山行形態横断フィルタ（複数選択可） -->
+
+        <!-- 山行形態横断フィルタ（複数選択可・形態カラー連動） -->
         <div>
           <div class="flex items-center justify-between mb-0.5">
             <span class="text-[10px] font-bold text-slate-600">山行形態</span>
@@ -409,7 +417,7 @@
           </div>
           <div id="category-filter-chips" class="flex flex-wrap gap-1"></div>
         </div>
-        
+
         <!-- 企画種別横断フィルタ（折りたたみ対応・山行形態に応じた優先表示＆色分け） -->
         <div class="bg-white border border-slate-200 rounded-md px-2 py-1">
           <button type="button" onclick="toggleCampTypeSection()" class="w-full flex items-center justify-between gap-1.5 text-left">
@@ -451,30 +459,30 @@
     <main class="flex-1 relative h-full w-full">
       <div id="map" class="h-full w-full"></div>
 
-      <!-- スマホ用：リストを開くボタン -->
-      <button id="mobile-list-btn" onclick="toggleSidebar(true)" class="lg:hidden absolute bottom-6 left-4 z-20 bg-twv-800 text-white px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 text-xs font-semibold border border-twv-700 active:scale-95 transition">
-        <i data-lucide="list" class="w-4 h-4"></i>
-        <span>山行一覧 (<span id="mobile-count">0</span>)</span>
+      <!-- スマホ用：検索・山行一覧を開くボタン -->
+      <button id="mobile-list-btn" onclick="toggleSidebar(true)" class="lg:hidden absolute bottom-4 left-3 z-20 bg-twv-800 text-white px-3.5 py-2 rounded-full shadow-lg flex items-center gap-1.5 text-xs font-bold border border-twv-700 active:scale-95 transition">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-emerald-300"></i>
+        <span>検索・一覧 (<span id="mobile-count">0</span>)</span>
       </button>
 
       <!-- 右下：地域を表示プルダウン・ピン表示レイヤー切替・折りたたみ凡例 -->
-      <div id="map-right-controls" class="absolute bottom-6 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-none">
+      <div id="map-right-controls" class="absolute bottom-4 sm:bottom-6 right-2.5 sm:right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-none">
         <!-- 地域を表示プルダウン -->
-        <div class="pointer-events-auto bg-white/95 hover:bg-white rounded-lg shadow-md border border-slate-200 px-2.5 py-1.5 flex items-center gap-1.5 transition">
+        <div class="pointer-events-auto bg-white/95 hover:bg-white rounded-lg shadow-md border border-slate-200 px-2 sm:px-2.5 py-1 sm:py-1.5 flex items-center gap-1 sm:gap-1.5 transition">
           <i data-lucide="map-pinned" class="w-3.5 h-3.5 text-twv-700 shrink-0"></i>
           <select id="map-area-zoom-select" onchange="handleAreaZoomSelect(this.value)" aria-label="地域を表示"
-            class="bg-transparent text-slate-700 text-xs font-semibold focus:outline-none cursor-pointer max-w-[185px]">
+            class="bg-transparent text-slate-700 text-[11px] sm:text-xs font-semibold focus:outline-none cursor-pointer max-w-[138px] sm:max-w-[185px]">
             <option value="">地域を表示...</option>
           </select>
         </div>
 
         <!-- 地図ピン表示切替（検索機能から分離） -->
-        <div class="pointer-events-auto bg-white/95 rounded-lg shadow-md border border-slate-200 px-2.5 py-1.5 flex items-center gap-2.5 text-[11px] font-semibold text-slate-700">
+        <div class="pointer-events-auto bg-white/95 rounded-lg shadow-md border border-slate-200 px-2 sm:px-2.5 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-[11px] font-semibold text-slate-700">
           <label class="flex items-center gap-1 cursor-pointer select-none hover:text-twv-800">
             <input type="checkbox" id="toggle-fieldnotes-layer" checked onchange="applyFilters()" class="accent-twv-700 rounded">
             <span>地点ピン</span>
           </label>
-          <span class="w-px h-3.5 bg-slate-200"></span>
+          <span class="w-px h-3 bg-slate-200"></span>
           <label class="flex items-center gap-1 cursor-pointer select-none hover:text-twv-800">
             <input type="checkbox" id="toggle-gsi-peaks" checked onchange="updateZoomPeaks()" class="accent-twv-700 rounded">
             <span>山頂・標高点</span>
@@ -512,7 +520,7 @@
       </div>
 
       <!-- 選択中・強調表示ルート操作バー（重なりルート区別・単独表示用） -->
-      <div id="map-focus-bar" class="hidden absolute top-3 left-3 z-[25] bg-white/95 border border-twv-300 shadow-lg rounded-xl px-3 py-2 flex items-center gap-1.5 sm:gap-2 text-xs max-w-[calc(100%-5.5rem)]">
+      <div id="map-focus-bar" class="hidden absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-[25] bg-white/95 border border-twv-300 shadow-lg rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs max-w-[calc(100%-5rem)]">
         <span id="map-focus-dot" class="w-2.5 h-2.5 rounded-full shrink-0 bg-twv-600"></span>
         <span id="map-focus-label" class="font-bold text-slate-800 truncate"></span>
         <button type="button" id="map-focus-isolate-btn" onclick="toggleIsolateActiveRoute()" class="px-2 py-0.5 rounded-md text-[11px] font-bold border border-twv-300 bg-twv-50 text-twv-800 hover:bg-twv-100 transition shrink-0">
@@ -550,123 +558,109 @@
       <span id="detail-toggle-label-desktop" class="hidden sm:inline" style="writing-mode: vertical-rl; letter-spacing: 0.12em;">詳細を隠す</span>
     </button>
 
-    <!-- 右詳細パネル（ノンモーダル：開いたまま地図操作可能 / スマホは下半分ボトムシート） -->
-    <section id="detail-drawer" class="absolute inset-x-0 bottom-0 h-[52%] sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:h-full sm:w-[390px] xl:w-[420px] bg-white shadow-2xl z-30 transition-transform duration-300 ease-in-out flex flex-col rounded-t-2xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-slate-200 overflow-hidden">
-      <!-- ヘッダー（山行形態の指定色に応じたCUD対応ダイナミック見出し） -->
-      <div id="detail-header" class="px-4 sm:px-5 py-3.5 bg-twv-900 text-white flex items-start justify-between gap-2.5 shrink-0 border-t-4 border-twv-500 transition-colors duration-200">
+    <!-- 右詳細パネル（ノンモーダル：開いたまま地図操作可能 / スマホは下側ボトムシート・簡素化レイアウト） -->
+    <section id="detail-drawer" class="absolute inset-x-0 bottom-0 h-[58%] sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:h-full sm:w-[390px] xl:w-[420px] bg-white shadow-2xl z-30 transition-transform duration-300 ease-in-out flex flex-col rounded-t-2xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-slate-200 overflow-hidden">
+      <!-- ヘッダー（山行形態の指定色に応じたCUD対応ダイナミック見出し・コンパクト設計） -->
+      <div id="detail-header" class="px-3.5 py-2.5 sm:px-4 sm:py-3 bg-twv-900 text-white flex items-start justify-between gap-2 shrink-0 border-t-4 border-twv-500 transition-colors duration-200">
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 flex-wrap mb-1.5" id="detail-badges"></div>
-          <h2 id="detail-title" class="text-sm sm:text-base font-bold leading-snug text-white">山行タイトル</h2>
-          <p id="detail-meta-sub" class="text-[11px] sm:text-xs text-white/90 mt-1 flex items-center gap-2 flex-wrap"></p>
+          <div class="flex items-center gap-1 flex-wrap mb-1" id="detail-badges"></div>
+          <h2 id="detail-title" class="text-sm sm:text-base font-bold leading-snug text-white line-clamp-2">山行タイトル</h2>
+          <p id="detail-meta-sub" class="text-[11px] text-white/90 mt-0.5 flex items-center gap-1.5 flex-wrap"></p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button id="detail-edit-btn" onclick="openEditExpeditionModal()" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-900 border border-white/50 rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs transition">
-            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          <button id="detail-edit-btn" onclick="openEditExpeditionModal()" class="px-2 py-1 bg-white hover:bg-slate-100 text-slate-900 border border-white/50 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-xs transition">
+            <i data-lucide="pencil" class="w-3 h-3"></i>
             <span>編集</span>
           </button>
-          <button type="button" onclick="closeDetailDrawer()" class="p-1.5 bg-black/25 hover:bg-black/40 border border-white/20 rounded-lg text-white transition" title="選択を解除して閉じる (Esc)">
+          <button type="button" onclick="closeDetailDrawer()" class="p-1 bg-black/25 hover:bg-black/40 border border-white/20 rounded-lg text-white transition" title="選択を解除して閉じる (Esc)">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
 
-      <!-- スクロール本文 -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <!-- スクロール本文（シンプル＆見やすい縦構成） -->
+      <div class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
 
-        <!-- 地図上のルート強調・単独表示トグル（重なりルート区別用） -->
-        <div id="detail-route-box" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 space-y-2.5 transition-colors duration-200">
-          <div class="flex items-center justify-between gap-2">
-            <div id="detail-route-text" class="text-[11px] text-slate-800 leading-snug">
-              <div class="font-bold flex items-center gap-1">
-                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-                <span>地図上のルート表示</span>
-              </div>
-              <p class="text-[10px] opacity-90 mt-0.5">この山行を白フチ最前面で強調中（緑=開始 / 赤=終了）</p>
+        <!-- 簡素化ルート操作バー（開始/終了凡例＋全体ズーム＋他ルート非表示を1行集約） -->
+        <div id="detail-route-box" class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 space-y-2 transition-colors duration-200">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <div id="detail-route-text" class="flex items-center gap-1.5 text-[10px] font-bold text-slate-700">
+              <span class="inline-flex items-center gap-0.5"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>開始</span>
+              <span class="opacity-40">─</span>
+              <span class="inline-flex items-center gap-0.5"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>終了</span>
             </div>
-            <button type="button" id="detail-isolate-btn" onclick="toggleIsolateActiveRoute()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border bg-white hover:bg-slate-50 text-slate-900 transition shrink-0 flex items-center gap-1">
-              <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
-              <span id="detail-isolate-label">他ルートを隠す</span>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="zoomToCurrentDetail()" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center gap-1 transition">
+                <i data-lucide="locate-fixed" class="w-3 h-3 text-twv-700"></i>
+                <span>全体ズーム</span>
+              </button>
+              <button type="button" id="detail-isolate-btn" onclick="toggleIsolateActiveRoute()" class="px-2 py-1 rounded-md text-[11px] font-bold border bg-white hover:bg-slate-50 text-slate-900 transition flex items-center gap-1">
+                <i data-lucide="eye-off" class="w-3 h-3"></i>
+                <span id="detail-isolate-label">他ルートを隠す</span>
+              </button>
+            </div>
           </div>
 
           <!-- 複数区間ルート専用：区間ズーム＆区間ごと山行ピン表示切替（2区間以上のみ表示） -->
-          <div id="detail-segments-box" class="hidden pt-2 border-t border-slate-300/60 space-y-2">
+          <div id="detail-segments-box" class="hidden pt-1.5 border-t border-slate-300/60 space-y-1.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span id="detail-segments-heading" class="text-[10px] font-bold text-slate-800 flex items-center gap-1">
                 <i data-lucide="map-pin" class="w-3 h-3"></i>
-                分割区間コントロール
+                分割区間
               </span>
-              <label class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-800 cursor-pointer select-none bg-white px-2 py-0.5 rounded-md border border-slate-300">
+              <label class="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-800 cursor-pointer select-none bg-white px-1.5 py-0.5 rounded border border-slate-300">
                 <input type="checkbox" id="detail-pin-per-segment-cb" onchange="toggleCurrentPinPerSegment(this.checked)" class="accent-slate-800 rounded">
-                <span>区間ごとに山行ピン表示</span>
+                <span>区間ピン表示</span>
               </label>
             </div>
-            <div id="detail-segments-buttons" class="flex flex-wrap gap-1.5"></div>
+            <div id="detail-segments-buttons" class="flex flex-wrap gap-1"></div>
+          </div>
+        </div>
+
+        <!-- 行動データ（距離・標高差のコンパクト3列表示） -->
+        <div class="grid grid-cols-3 gap-1.5 text-center">
+          <div class="bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-200/90">
+            <span class="text-[10px] text-slate-400 block leading-tight">総距離</span>
+            <span id="detail-dist" class="font-bold font-mono text-xs sm:text-sm text-slate-800">-</span>
+          </div>
+          <div class="bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-200/90">
+            <span class="text-[10px] text-slate-400 block leading-tight">累積登り</span>
+            <span id="detail-ascent" class="font-bold font-mono text-xs sm:text-sm text-emerald-700">-</span>
+          </div>
+          <div class="bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-200/90">
+            <span class="text-[10px] text-slate-400 block leading-tight">累積下り</span>
+            <span id="detail-descent" class="font-bold font-mono text-xs sm:text-sm text-sky-700">-</span>
           </div>
         </div>
 
         <!-- Googleドキュメント原本リンクボタン -->
-        <div id="detail-doc-links" class="grid grid-cols-2 gap-2.5">
-          <a id="detail-plan-link" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-2xs transition">
-            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-600"></i>
-            <span>登山計画書を開く</span>
-            <i data-lucide="external-link" class="w-3 h-3 text-slate-400"></i>
+        <div id="detail-doc-links" class="grid grid-cols-2 gap-2">
+          <a id="detail-plan-link" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-2xs transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
+            <span class="truncate">登山計画書</span>
+            <i data-lucide="external-link" class="w-3 h-3 text-slate-400 shrink-0"></i>
           </a>
-          <a id="detail-fb-link" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 text-twv-900 text-xs font-bold shadow-2xs transition">
-            <i data-lucide="file-check-2" class="w-4 h-4 text-emerald-700"></i>
-            <span>山行報告書(FB)を開く</span>
-            <i data-lucide="external-link" class="w-3 h-3 text-emerald-700"></i>
+          <a id="detail-fb-link" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 text-twv-900 text-xs font-bold shadow-2xs transition">
+            <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-emerald-700 shrink-0"></i>
+            <span class="truncate">山行報告書(FB)</span>
+            <i data-lucide="external-link" class="w-3 h-3 text-emerald-700 shrink-0"></i>
           </a>
-        </div>
-
-        <!-- GPX統計スタッツ＆入山地域 -->
-        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3 text-xs">
-          <div class="grid grid-cols-4 gap-2 text-center">
-            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
-              <span class="text-[10px] text-slate-400 block">入山地域</span>
-              <span id="detail-area" class="font-bold text-slate-800 text-xs">-</span>
-            </div>
-            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
-              <span class="text-[10px] text-slate-400 block">総距離</span>
-              <span id="detail-dist" class="font-bold font-mono text-slate-800">-</span>
-            </div>
-            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
-              <span class="text-[10px] text-slate-400 block">累積登り</span>
-              <span id="detail-ascent" class="font-bold font-mono text-emerald-700">-</span>
-            </div>
-            <div class="bg-white p-2 rounded-lg border border-slate-200/80">
-              <span class="text-[10px] text-slate-400 block">累積下り</span>
-              <span id="detail-descent" class="font-bold font-mono text-sky-700">-</span>
-            </div>
-          </div>
         </div>
 
         <!-- 紐づく地点ピン -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <i data-lucide="map-pin" class="w-4 h-4 text-amber-600"></i>
-              紐づく地点ピン (<span id="detail-notes-count">0</span>)
+        <div class="pt-0.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>紐づく地点ピン (<span id="detail-notes-count">0</span>)</span>
             </h3>
-            <button id="detail-add-pin-btn" onclick="startPinPlottingForTrip()" class="text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded flex items-center gap-1 transition">
+            <button id="detail-add-pin-btn" onclick="startPinPlottingForTrip()" class="text-[10px] bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded flex items-center gap-1 transition">
               <i data-lucide="plus" class="w-3 h-3"></i>
-              この山行に地点ピン追加
+              <span>ピン追加</span>
             </button>
           </div>
-          <div id="detail-fieldnotes" class="space-y-2"></div>
+          <div id="detail-fieldnotes" class="space-y-1.5"></div>
         </div>
-      </div>
-
-      <!-- フッター -->
-      <div class="p-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
-        <button onclick="zoomToCurrentDetail()" class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
-          <i data-lucide="locate-fixed" class="w-4 h-4 text-twv-700"></i>
-          ルート全体へズーム
-        </button>
-        <button id="detail-footer-edit-btn" onclick="openEditExpeditionModal()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
-          <i data-lucide="pencil" class="w-4 h-4"></i>
-          山行データを編集
-        </button>
       </div>
     </section>
   </div>
@@ -1277,27 +1271,531 @@
     // =========================================================================
     // 1. マスター設定デフォルト定義（data/master_config.json 未取得時のみ使用）
     // =========================================================================
-    const MASTER_STORAGE_KEY = 'twv_master_config_v2';
+    const MASTER_STORAGE_KEY = 'twv_master_config_v3';
 
     const DEFAULT_MASTER_CONFIG = {
-      areas: ['その他の地域'],
-      areaBounds: [],
-      categories: [
-        { name: '道', hex: '#d97706' }
+      "areas": [
+        "北海道",
+        "八甲田・岩木・白神",
+        "八幡平・和賀・真昼・早池峰",
+        "焼石・栗駒・鳥海・蔵王",
+        "磐梯・吾妻・安達太良",
+        "飯豊・朝日・月山",
+        "日光・那須・足尾・筑波・阿武隈",
+        "会津・奥利根・尾瀬",
+        "佐渡・会越 (守門・浅草など)",
+        "上越国境北部 (越後三山～巻機)",
+        "上越国境中部 (巻機〜清水峠・白毛門)",
+        "上越国境南部 (谷川〜白砂〜苗場)",
+        "上信国境 (志賀高原～浅間)",
+        "西上州 (妙義〜両神)",
+        "奥秩父 (雲取山以西)",
+        "奥武蔵・奥多摩・大菩薩",
+        "丹沢・道志・伊豆",
+        "伊豆諸島",
+        "小笠原諸島",
+        "房総",
+        "富士・御坂・天子・身延・安倍奥",
+        "頸城・戸隠",
+        "北アルプス後立山",
+        "北アルプス立山",
+        "北アルプス槍穂高周辺",
+        "乗鞍・御岳・中央アルプス・恵那",
+        "八ヶ岳周辺",
+        "南アルプス北部 (三伏峠以北)",
+        "南アルプス南部 (三伏峠以南・笊ヶ岳)",
+        "両白山地・奥美濃",
+        "伊吹・鈴鹿周辺",
+        "紀伊山地",
+        "近畿",
+        "中国",
+        "四国",
+        "九州",
+        "南西諸島",
+        "海外",
+        "その他の地域"
       ],
-      campTypes: ['個人山行'],
-      campTypeCategories: { '個人山行': [] },
-      pinTypes: [
-        { name: 'その他・メモ', emoji: '📌', bg: '#475569', hideInPublic: false }
+      "areaBounds": [
+        {
+          "area": "上越国境中部 (巻機〜清水峠・白毛門)",
+          "minLat": 36.84,
+          "maxLat": 37.0,
+          "minLng": 138.9,
+          "maxLng": 139.06
+        },
+        {
+          "area": "上越国境北部 (越後三山～巻機)",
+          "minLat": 36.98,
+          "maxLat": 37.22,
+          "minLng": 138.9,
+          "maxLng": 139.25
+        },
+        {
+          "area": "上越国境南部 (谷川〜白砂〜苗場)",
+          "minLat": 36.68,
+          "maxLat": 36.88,
+          "minLng": 138.62,
+          "maxLng": 139.02
+        },
+        {
+          "area": "会津・奥利根・尾瀬",
+          "minLat": 36.8,
+          "maxLat": 37.22,
+          "minLng": 139.06,
+          "maxLng": 139.65
+        },
+        {
+          "area": "佐渡・会越 (守門・浅草など)",
+          "minLat": 37.2,
+          "maxLat": 38.35,
+          "minLng": 138.2,
+          "maxLng": 139.38
+        },
+        {
+          "area": "西上州 (妙義〜両神)",
+          "minLat": 35.98,
+          "maxLat": 36.38,
+          "minLng": 138.55,
+          "maxLng": 139.02
+        },
+        {
+          "area": "上信国境 (志賀高原～浅間)",
+          "minLat": 36.35,
+          "maxLat": 36.85,
+          "minLng": 138.38,
+          "maxLng": 138.68
+        },
+        {
+          "area": "頸城・戸隠",
+          "minLat": 36.68,
+          "maxLat": 37.08,
+          "minLng": 137.9,
+          "maxLng": 138.42
+        },
+        {
+          "area": "北アルプス後立山",
+          "minLat": 36.48,
+          "maxLat": 36.9,
+          "minLng": 137.68,
+          "maxLng": 137.96
+        },
+        {
+          "area": "北アルプス立山",
+          "minLat": 36.4,
+          "maxLat": 36.8,
+          "minLng": 137.38,
+          "maxLng": 137.7
+        },
+        {
+          "area": "北アルプス槍穂高周辺",
+          "minLat": 36.15,
+          "maxLat": 36.48,
+          "minLng": 137.48,
+          "maxLng": 137.82
+        },
+        {
+          "area": "八ヶ岳周辺",
+          "minLat": 35.88,
+          "maxLat": 36.28,
+          "minLng": 138.05,
+          "maxLng": 138.52
+        },
+        {
+          "area": "乗鞍・御岳・中央アルプス・恵那",
+          "minLat": 35.42,
+          "maxLat": 36.18,
+          "minLng": 137.35,
+          "maxLng": 138.05
+        },
+        {
+          "area": "南アルプス北部 (三伏峠以北)",
+          "minLat": 35.58,
+          "maxLat": 35.88,
+          "minLng": 138.05,
+          "maxLng": 138.45
+        },
+        {
+          "area": "南アルプス南部 (三伏峠以南・笊ヶ岳)",
+          "minLat": 35.12,
+          "maxLat": 35.58,
+          "minLng": 137.95,
+          "maxLng": 138.42
+        },
+        {
+          "area": "奥秩父 (雲取山以西)",
+          "minLat": 35.75,
+          "maxLat": 36.08,
+          "minLng": 138.5,
+          "maxLng": 138.98
+        },
+        {
+          "area": "奥武蔵・奥多摩・大菩薩",
+          "minLat": 35.62,
+          "maxLat": 36.08,
+          "minLng": 138.75,
+          "maxLng": 139.35
+        },
+        {
+          "area": "房総",
+          "minLat": 34.88,
+          "maxLat": 35.42,
+          "minLng": 139.75,
+          "maxLng": 140.42
+        },
+        {
+          "area": "小笠原諸島",
+          "minLat": 24.0,
+          "maxLat": 28.0,
+          "minLng": 140.5,
+          "maxLng": 143.0
+        },
+        {
+          "area": "伊豆諸島",
+          "minLat": 29.7,
+          "maxLat": 34.85,
+          "minLng": 138.95,
+          "maxLng": 140.5
+        },
+        {
+          "area": "丹沢・道志・伊豆",
+          "minLat": 34.55,
+          "maxLat": 35.62,
+          "minLng": 138.7,
+          "maxLng": 139.32
+        },
+        {
+          "area": "富士・御坂・天子・身延・安倍奥",
+          "minLat": 35.05,
+          "maxLat": 35.66,
+          "minLng": 138.18,
+          "maxLng": 138.95
+        },
+        {
+          "area": "磐梯・吾妻・安達太良",
+          "minLat": 37.35,
+          "maxLat": 37.9,
+          "minLng": 139.75,
+          "maxLng": 140.65
+        },
+        {
+          "area": "飯豊・朝日・月山",
+          "minLat": 37.7,
+          "maxLat": 38.7,
+          "minLng": 139.35,
+          "maxLng": 140.25
+        },
+        {
+          "area": "日光・那須・足尾・筑波・阿武隈",
+          "minLat": 36.12,
+          "maxLat": 37.75,
+          "minLng": 139.35,
+          "maxLng": 141.05
+        },
+        {
+          "area": "焼石・栗駒・鳥海・蔵王",
+          "minLat": 37.9,
+          "maxLat": 39.35,
+          "minLng": 139.8,
+          "maxLng": 141.4
+        },
+        {
+          "area": "八幡平・和賀・真昼・早池峰",
+          "minLat": 39.3,
+          "maxLat": 40.25,
+          "minLng": 140.4,
+          "maxLng": 142.05
+        },
+        {
+          "area": "八甲田・岩木・白神",
+          "minLat": 40.25,
+          "maxLat": 41.58,
+          "minLng": 139.8,
+          "maxLng": 141.5
+        },
+        {
+          "area": "北海道",
+          "minLat": 41.35,
+          "maxLat": 45.65,
+          "minLng": 139.2,
+          "maxLng": 145.95
+        },
+        {
+          "area": "両白山地・奥美濃",
+          "minLat": 35.55,
+          "maxLat": 36.55,
+          "minLng": 136.3,
+          "maxLng": 137.3
+        },
+        {
+          "area": "伊吹・鈴鹿周辺",
+          "minLat": 34.8,
+          "maxLat": 35.6,
+          "minLng": 136.1,
+          "maxLng": 136.75
+        },
+        {
+          "area": "紀伊山地",
+          "minLat": 33.4,
+          "maxLat": 34.48,
+          "minLng": 135.05,
+          "maxLng": 136.9
+        },
+        {
+          "area": "近畿",
+          "minLat": 34.48,
+          "maxLat": 35.8,
+          "minLng": 134.3,
+          "maxLng": 136.35
+        },
+        {
+          "area": "中国",
+          "minLat": 33.75,
+          "maxLat": 35.75,
+          "minLng": 130.8,
+          "maxLng": 134.45
+        },
+        {
+          "area": "四国",
+          "minLat": 32.7,
+          "maxLat": 34.45,
+          "minLng": 132.0,
+          "maxLng": 134.8
+        },
+        {
+          "area": "南西諸島",
+          "minLat": 24.0,
+          "maxLat": 30.6,
+          "minLng": 122.9,
+          "maxLng": 131.5
+        },
+        {
+          "area": "九州",
+          "minLat": 30.6,
+          "maxLat": 34.25,
+          "minLng": 128.5,
+          "maxLng": 132.15
+        }
+      ],
+      "categories": [
+        {
+          "name": "道",
+          "hex": "#d97706"
+        },
+        {
+          "name": "藪",
+          "hex": "#059669"
+        },
+        {
+          "name": "岩",
+          "hex": "#e11d48"
+        },
+        {
+          "name": "沢",
+          "hex": "#0284c7"
+        },
+        {
+          "name": "冬",
+          "hex": "#4f46e5"
+        }
+      ],
+      "campTypes": [
+        "新歓ハイク",
+        "新人合宿",
+        "新人錬成",
+        "初藪",
+        "藪トレ",
+        "夏藪",
+        "偵察",
+        "デポ",
+        "夏合宿",
+        "秋企画",
+        "秋藪",
+        "冬道",
+        "マルチ訓練",
+        "マルチ",
+        "リード",
+        "岩体験会",
+        "岩合宿",
+        "沢L養成",
+        "沢合宿",
+        "sL企画",
+        "雪訓",
+        "歩き",
+        "スキー",
+        "年越し",
+        "プレツアー",
+        "三月合宿",
+        "個人山行"
+      ],
+      "campTypeCategories": {
+        "新歓ハイク": [
+          "道"
+        ],
+        "新人合宿": [
+          "道"
+        ],
+        "新人錬成": [
+          "道"
+        ],
+        "初藪": [
+          "藪"
+        ],
+        "偵察": [
+          "藪"
+        ],
+        "デポ": [
+          "藪",
+          "道"
+        ],
+        "夏合宿": [
+          "道",
+          "藪"
+        ],
+        "夏藪": [
+          "藪"
+        ],
+        "秋企画": [
+          "道"
+        ],
+        "秋藪": [
+          "藪"
+        ],
+        "冬道": [
+          "道"
+        ],
+        "三月合宿": [
+          "冬"
+        ],
+        "個人山行": [],
+        "藪トレ": [
+          "藪"
+        ],
+        "マルチ訓練": [
+          "岩"
+        ],
+        "マルチ": [
+          "岩"
+        ],
+        "岩体験会": [
+          "岩"
+        ],
+        "岩合宿": [
+          "岩"
+        ],
+        "リード": [
+          "岩"
+        ],
+        "沢L養成": [
+          "沢"
+        ],
+        "沢合宿": [
+          "沢"
+        ],
+        "sL企画": [
+          "沢"
+        ],
+        "雪訓": [
+          "冬"
+        ],
+        "歩き": [
+          "冬"
+        ],
+        "スキー": [
+          "冬"
+        ],
+        "年越し": [
+          "冬"
+        ],
+        "プレツアー": [
+          "冬"
+        ]
+      },
+      "pinTypes": [
+        {
+          "name": "水場",
+          "emoji": "💧",
+          "bg": "#0284c7",
+          "hideInPublic": false
+        },
+        {
+          "name": "サイト地",
+          "emoji": "⛺",
+          "bg": "#059669",
+          "hideInPublic": true
+        },
+        {
+          "name": "危険箇所・難所",
+          "emoji": "⚠️",
+          "bg": "#dc2626",
+          "hideInPublic": false
+        },
+        {
+          "name": "林道・アプローチ",
+          "emoji": "🛣️",
+          "bg": "#d97706",
+          "hideInPublic": true
+        },
+        {
+          "name": "電波状況",
+          "emoji": "📶",
+          "bg": "#64748b",
+          "hideInPublic": false
+        },
+        {
+          "name": "分岐・道標",
+          "emoji": "🪧",
+          "bg": "#0d9488",
+          "hideInPublic": false
+        },
+        {
+          "name": "駐車場",
+          "emoji": "🅿️",
+          "bg": "#2563eb",
+          "hideInPublic": true
+        },
+        {
+          "name": "登山口",
+          "emoji": "🥾",
+          "bg": "#864a2b",
+          "hideInPublic": false
+        },
+        {
+          "name": "トイレ",
+          "emoji": "🚻",
+          "bg": "#7c3aed",
+          "hideInPublic": false
+        },
+        {
+          "name": "山小屋・避難小屋",
+          "emoji": "🏠",
+          "bg": "#ea580c",
+          "hideInPublic": false
+        },
+        {
+          "name": "その他・メモ",
+          "emoji": "📌",
+          "bg": "#475569",
+          "hideInPublic": true
+        }
       ]
     };
 
     let masterConfig = JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG));
 
+    function getDefaultCategoryHex(catName) {
+      const key = String(catName || '').trim();
+      const found = DEFAULT_MASTER_CONFIG.categories.find(c => c.name === key);
+      return found ? found.hex : '#475569';
+    }
+
     // マスター参照ヘルパー
     function getCategoryHex(catName) {
-      const found = masterConfig.categories.find(c => c.name === catName);
-      return found ? found.hex : '#475569';
+      const key = String(catName || '').trim();
+      const found = masterConfig.categories.find(c => String(c.name || '').trim() === key);
+      if (found && /^#[0-9a-fA-F]{3,6}$/.test(String(found.hex || '').trim())) {
+        return found.hex.trim();
+      }
+      return getDefaultCategoryHex(key);
     }
 
     // カラーユニバーサルデザイン（WCAG AA/AAAコントラスト比確保）対応の色計算ヘルパー
@@ -1481,6 +1979,7 @@
     let filterYmEnd = '';
     let filtersInitialized = false;
     let showOtherCampTypes = false;
+    let isActionToolbarOpen = false;
     let isSearchPanelCollapsed = false;
     let isOlderYearsExpanded = false;
     let isCampTypeSectionExpanded = false;
@@ -1690,15 +2189,57 @@
     }
 
     function normalizeMasterConfig(raw) {
+      raw = (raw && typeof raw === 'object') ? raw : {};
+
+      // categories を正規化（文字列配列・hex/color欠損・余白ずれ・重複に対応）
+      let normCategories = [];
+      if (Array.isArray(raw.categories) && raw.categories.length > 0) {
+        const seenCat = new Set();
+        raw.categories.forEach(c => {
+          const name = typeof c === 'string' ? c.trim() : String(c?.name || '').trim();
+          if (!name || seenCat.has(name)) return;
+          seenCat.add(name);
+          const rawHex = typeof c === 'object' ? String(c?.hex || c?.color || '').trim() : '';
+          const validHex = /^#[0-9a-fA-F]{3,6}$/.test(rawHex) ? rawHex : getDefaultCategoryHex(name);
+          normCategories.push({ name, hex: validHex });
+        });
+      }
+      if (normCategories.length === 0) {
+        normCategories = JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.categories));
+      }
+
+      const normAreas = (Array.isArray(raw.areas) && raw.areas.length > 0)
+        ? Array.from(new Set(raw.areas.map(a => String(a || '').trim()).filter(Boolean)))
+        : [...DEFAULT_MASTER_CONFIG.areas];
+
+      const normAreaBounds = (Array.isArray(raw.areaBounds) && raw.areaBounds.length > 0)
+        ? raw.areaBounds
+        : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.areaBounds));
+
+      const normCampTypes = (Array.isArray(raw.campTypes) && raw.campTypes.length > 0)
+        ? Array.from(new Set(raw.campTypes.map(ct => String(ct || '').trim()).filter(Boolean)))
+        : [...DEFAULT_MASTER_CONFIG.campTypes];
+
+      const normCampTypeCategories = (raw.campTypeCategories && typeof raw.campTypeCategories === 'object' && Object.keys(raw.campTypeCategories).length > 0)
+        ? raw.campTypeCategories
+        : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.campTypeCategories));
+
+      const normPinTypes = (Array.isArray(raw.pinTypes) && raw.pinTypes.length > 0)
+        ? raw.pinTypes.map(p => ({
+            name: String(p?.name || 'その他・メモ').trim(),
+            emoji: String(p?.emoji || '📌').trim() || '📌',
+            bg: /^#[0-9a-fA-F]{3,6}$/.test(String(p?.bg || '').trim()) ? p.bg.trim() : '#475569',
+            hideInPublic: Boolean(p?.hideInPublic)
+          }))
+        : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.pinTypes));
+
       return {
-        areas: Array.isArray(raw.areas) && raw.areas.length ? raw.areas : [...DEFAULT_MASTER_CONFIG.areas],
-        areaBounds: Array.isArray(raw.areaBounds) ? raw.areaBounds : [],
-        categories: Array.isArray(raw.categories) && raw.categories.length ? raw.categories : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.categories)),
-        campTypes: Array.isArray(raw.campTypes) && raw.campTypes.length ? raw.campTypes : [...DEFAULT_MASTER_CONFIG.campTypes],
-        campTypeCategories: (raw.campTypeCategories && typeof raw.campTypeCategories === 'object')
-          ? raw.campTypeCategories
-          : {},
-        pinTypes: Array.isArray(raw.pinTypes) && raw.pinTypes.length ? raw.pinTypes : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.pinTypes))
+        areas: normAreas,
+        areaBounds: normAreaBounds,
+        categories: normCategories,
+        campTypes: normCampTypes,
+        campTypeCategories: normCampTypeCategories,
+        pinTypes: normPinTypes
       };
     }
 
@@ -1708,16 +2249,23 @@
       return Array.isArray(list) ? list : [];
     }
 
-    // GeoJSON内の未登録マスター項目を自動でマスターへ取り込む
-    function syncMasterFromLoadedData() {
+    // GeoJSON内の未登録マスター項目を自動でマスターへ取り込む（autoSelectNew=true時は選択状態にも追加）
+    function syncMasterFromLoadedData(autoSelectNew = false) {
       peaksDatabase.forEach(p => {
         if (p.area && !masterConfig.areas.includes(p.area)) masterConfig.areas.push(p.area);
       });
       expeditions.forEach(e => {
-        if (e.area && !masterConfig.areas.includes(e.area)) masterConfig.areas.push(e.area);
-        if (e.camp_type && !masterConfig.campTypes.includes(e.camp_type)) masterConfig.campTypes.push(e.camp_type);
-        if (e.category && !masterConfig.categories.some(c => c.name === e.category)) {
-          masterConfig.categories.push({ name: e.category, hex: '#475569' });
+        const area = String(e.area || '').trim();
+        const campType = String(e.camp_type || '').trim();
+        const cat = String(e.category || '').trim();
+        if (area && !masterConfig.areas.includes(area)) masterConfig.areas.push(area);
+        if (campType && !masterConfig.campTypes.includes(campType)) {
+          masterConfig.campTypes.push(campType);
+          if (autoSelectNew) selectedCampTypes.add(campType);
+        }
+        if (cat && !masterConfig.categories.some(c => c.name === cat)) {
+          masterConfig.categories.push({ name: cat, hex: getDefaultCategoryHex(cat) });
+          if (autoSelectNew) selectedCategories.add(cat);
         }
       });
       fieldNotes.forEach(n => {
@@ -1896,27 +2444,28 @@
       const adminWorkspace = document.getElementById('admin-workspace');
       const btnPublicPreview = document.getElementById('btn-public-preview');
 
-      const inactiveClass = 'px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1.5 transition shrink-0';
+      const inactiveClass = 'px-2 sm:px-3 py-1 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold text-twv-200 hover:text-white flex items-center gap-1 transition shrink-0';
 
       btnMain.className = inactiveClass;
       btnAdmin.className = inactiveClass;
       cancelLocationPicking();
 
       if (mode === 'main') {
-        btnMain.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1.5 transition shrink-0';
+        btnMain.className = 'px-2 sm:px-3 py-1 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold bg-white text-twv-900 shadow-xs flex items-center gap-1 transition shrink-0';
         mapWorkspace.classList.remove('hidden');
         adminWorkspace.classList.add('hidden');
-        actionToolbar.classList.toggle('hidden', isPublicPreview);
+        updateActionToolbarVisibility();
         btnPublicPreview.classList.remove('md:hidden');
         btnPublicPreview.classList.add('md:flex');
         map.invalidateSize();
         applyFilters();
         if (currentDetailRecordId) openDetailDrawer(currentDetailRecordId, false);
       } else if (mode === 'admin') {
-        btnAdmin.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-500 text-white shadow-xs flex items-center gap-1.5 transition shrink-0';
+        btnAdmin.className = 'px-2 sm:px-3 py-1 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-500 text-white shadow-xs flex items-center gap-1 transition shrink-0';
         mapWorkspace.classList.add('hidden');
         adminWorkspace.classList.remove('hidden');
-        actionToolbar.classList.add('hidden');
+        isActionToolbarOpen = false;
+        updateActionToolbarVisibility();
         btnPublicPreview.classList.add('md:hidden');
         btnPublicPreview.classList.remove('md:flex');
         closeDetailDrawer();
@@ -1927,10 +2476,32 @@
       lucide.createIcons();
     }
 
+    function toggleActionToolbar(forceState = null) {
+      if (isPublicPreview || appMode !== 'main') {
+        isActionToolbarOpen = false;
+      } else if (typeof forceState === 'boolean') {
+        isActionToolbarOpen = forceState;
+      } else {
+        isActionToolbarOpen = !isActionToolbarOpen;
+      }
+      updateActionToolbarVisibility();
+    }
+
+    function updateActionToolbarVisibility() {
+      const toolbar = document.getElementById('action-toolbar');
+      const toggleBtn = document.getElementById('btn-toggle-action-toolbar');
+      const chev = document.getElementById('action-toolbar-chevron');
+      const canShowControls = !isPublicPreview && appMode === 'main';
+      if (toggleBtn) toggleBtn.classList.toggle('hidden', !canShowControls);
+      if (toolbar) toolbar.classList.toggle('hidden', !canShowControls || !isActionToolbarOpen);
+      if (chev) chev.classList.toggle('rotate-180', canShowControls && isActionToolbarOpen);
+    }
+
     function togglePublicPreview() {
       isPublicPreview = !isPublicPreview;
+      if (isPublicPreview) isActionToolbarOpen = false;
       updatePublicPreviewButtons();
-      document.getElementById('action-toolbar').classList.toggle('hidden', isPublicPreview || appMode !== 'main');
+      updateActionToolbarVisibility();
       applyFilters();
       if (currentDetailRecordId) {
         const current = getExpeditionByRecordId(currentDetailRecordId);
@@ -2252,15 +2823,17 @@
     }
 
     function updateDirtyExportBadge() {
-      const badge = document.getElementById('dirty-export-badge');
-      if (!badge) return;
       const dirtyCount = dirtyYears.size + (manifestDirty ? 1 : 0) + (fieldNotesDirty ? 1 : 0);
-      if (dirtyCount > 0) {
-        badge.textContent = String(dirtyCount);
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
+      ['dirty-export-badge', 'header-dirty-badge'].forEach(id => {
+        const badge = document.getElementById(id);
+        if (!badge) return;
+        if (dirtyCount > 0) {
+          badge.textContent = String(dirtyCount);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      });
     }
 
     function updateDataSourceBadge() {
@@ -2396,7 +2969,9 @@
         showToast('data/expeditions_manifest.json が読み込めませんでした。HTTPサーバー上または「GeoJSON読込」から開いてください');
       }
 
-      syncMasterFromLoadedData();
+      syncMasterFromLoadedData(true);
+      masterConfig.categories.forEach(c => selectedCategories.add(c.name));
+      masterConfig.campTypes.forEach(ct => selectedCampTypes.add(ct));
       syncMasterDrivenSelects();
       renderMapLegend();
       rebuildFilterControls();
@@ -2470,10 +3045,10 @@
           record_id: recordId,
           trip_id: tripId,
           fiscal_year: Number(p.fiscal_year) || 2025,
-          category: p.category || '道',
-          camp_type: p.camp_type || '個人山行',
-          title: p.title || '無題の山行',
-          area: p.area || 'その他の地域',
+          category: String(p.category || '道').trim() || '道',
+          camp_type: String(p.camp_type || '個人山行').trim() || '個人山行',
+          title: String(p.title || '無題の山行').trim() || '無題の山行',
+          area: String(p.area || 'その他の地域').trim() || 'その他の地域',
           start_date: p.start_date || '',
           end_date: p.end_date || p.start_date || '',
           distance_km: p.distance_km !== undefined && p.distance_km !== null ? Number(p.distance_km) : null,
@@ -2627,15 +3202,23 @@
       const catContainer = document.getElementById('category-filter-chips');
       catContainer.innerHTML = masterConfig.categories.map(cat => {
         const active = selectedCategories.has(cat.name);
+        const safeCat = escapeAttr(cat.name);
+        const hex = getCategoryHex(cat.name);
+        const theme = getAccessibleCategoryTheme(hex);
+        const chipStyle = active
+          ? `background:${theme.chipBg};border-color:${theme.chipBg};color:#ffffff;`
+          : `border-color:${theme.tintBorder};`;
+        const dotStyle = active ? 'background:#ffffff;opacity:0.9;' : `background:${hex};`;
         return `
-          <button type="button" onclick="toggleCategoryFilter('${cat.name}')"
-            class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition flex items-center gap-1 ${
+          <button type="button" onclick="toggleCategoryFilter('${safeCat}')"
+            style="${chipStyle}"
+            class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition flex items-center gap-1 ${
               active
-                ? 'bg-slate-800 text-white border-slate-800 shadow-2xs'
-                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                ? 'text-white shadow-2xs hover:brightness-110'
+                : 'bg-white text-slate-600 hover:bg-slate-50'
             }">
-            <span class="w-2 h-2 rounded-full shrink-0" style="background:${cat.hex};"></span>
-            ${cat.name}
+            <span class="w-2 h-2 rounded-full shrink-0" style="${dotStyle}"></span>
+            <span>${cat.name}</span>
           </button>
         `;
       }).join('');
@@ -2794,7 +3377,7 @@
         const unloaded = Array.from(selectedYears).filter(y => !loadedYears.has(y));
         if (unloaded.length > 0) {
           await loadYearsData(unloaded);
-          syncMasterFromLoadedData();
+          syncMasterFromLoadedData(true);
           syncMasterDrivenSelects();
           renderMapLegend();
         }
@@ -3511,7 +4094,8 @@
             onclick="openDetailDrawer('${safeRecId}', true)"
             onmouseenter="setHoveredRecord('${safeRecId}')"
             onmouseleave="clearHoveredRecord('${safeRecId}')"
-            class="record-card bg-white p-3.5 rounded-xl border ${isActive ? 'border-twv-600 ring-2 ring-twv-500/40 bg-emerald-50/30 shadow-md' : 'border-slate-200 hover:border-twv-500 hover:shadow-md'} cursor-pointer transition group">
+            style="border-left-color:${hex};"
+            class="record-card bg-white p-3 rounded-xl border border-l-4 ${isActive ? 'border-twv-600 ring-2 ring-twv-500/40 bg-emerald-50/30 shadow-md' : 'border-slate-200 hover:border-twv-500 hover:shadow-md'} cursor-pointer transition group">
             <div class="flex items-center justify-between gap-1.5 mb-1.5">
               <div class="flex items-center gap-1 flex-wrap">
                 <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${exp.trip_id}</span>
@@ -3666,13 +4250,13 @@
 
       if (detailBtn && detailLbl) {
         if (isIsolateActiveRoute) {
-          detailBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border text-white hover:brightness-110 transition shrink-0 flex items-center gap-1';
+          detailBtn.className = 'px-2 py-1 rounded-md text-[11px] font-bold border text-white hover:brightness-110 transition shrink-0 flex items-center gap-1';
           detailBtn.style.backgroundColor = theme.chipBg;
           detailBtn.style.borderColor = theme.chipBg;
           detailBtn.style.color = '#ffffff';
           detailLbl.textContent = '全ルートを表示';
         } else {
-          detailBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border bg-white hover:bg-slate-50 transition shrink-0 flex items-center gap-1';
+          detailBtn.className = 'px-2 py-1 rounded-md text-[11px] font-bold border bg-white hover:bg-slate-50 transition shrink-0 flex items-center gap-1';
           detailBtn.style.backgroundColor = '#ffffff';
           detailBtn.style.borderColor = theme.tintBorder;
           detailBtn.style.color = theme.tintText;
@@ -3938,7 +4522,7 @@
           paddingBottomRight: [panelW + 24, 24]
         };
       }
-      const sheetH = drawer ? (drawer.offsetHeight || Math.round(window.innerHeight * 0.52)) : 280;
+      const sheetH = drawer ? (drawer.offsetHeight || Math.round(window.innerHeight * 0.58)) : 320;
       return {
         maxZoom,
         paddingTopLeft: [20, 56],
@@ -4058,28 +4642,25 @@
       }
 
       document.getElementById('detail-badges').innerHTML = `
-        <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-black/25 text-white border border-white/25">${exp.trip_id}</span>
-        <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-white text-slate-900 inline-flex items-center gap-1.5 shadow-2xs">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${theme.base};"></span>
+        <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/25 text-white border border-white/25">${exp.trip_id}</span>
+        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-white text-slate-900 inline-flex items-center gap-1 shadow-2xs">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${theme.base};"></span>
           <span>${exp.category}</span>
         </span>
-        <span class="text-xs font-bold px-2 py-0.5 rounded-md" style="background:${theme.tintBg};color:${theme.tintText};">${exp.camp_type || '個人山行'}</span>
-        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${exp.is_public ? 'bg-white/15 text-white border border-white/35' : 'bg-black/35 text-amber-200 border border-amber-300/60'}">
-          ${exp.is_public ? '一般公開可' : '部内限定'}
-        </span>
-        ${segs.length > 1 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/15 text-white border border-white/35">${segs.length}区間分割</span>` : ''}
+        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded" style="background:${theme.tintBg};color:${theme.tintText};">${exp.camp_type || '個人山行'}</span>
+        ${!exp.is_public ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/60">部内限定</span>` : ''}
+        ${segs.length > 1 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/15 text-white border border-white/35">${segs.length}区間</span>` : ''}
       `;
 
       document.getElementById('detail-title').textContent = exp.title;
       document.getElementById('detail-meta-sub').innerHTML = `
-        <span>📅 ${exp.start_date} 〜 ${exp.end_date}（${exp.fiscal_year}年度）</span>
-        <span>•</span>
+        <span>📅 ${formatTripDateRange(exp.start_date, exp.end_date)}</span>
+        <span class="opacity-60">/</span>
         <span>⛰️ ${exp.area}</span>
       `;
 
       const canEdit = !isPublicPreview;
       document.getElementById('detail-edit-btn').classList.toggle('hidden', !canEdit);
-      document.getElementById('detail-footer-edit-btn').classList.toggle('hidden', !canEdit);
       document.getElementById('detail-add-pin-btn').classList.toggle('hidden', !canEdit);
       document.getElementById('detail-doc-links').classList.toggle('hidden', isPublicPreview);
 
@@ -4100,7 +4681,6 @@
         fbLink.classList.add('opacity-40', 'pointer-events-none');
       }
 
-      document.getElementById('detail-area').textContent = exp.area;
       document.getElementById('detail-dist').textContent = exp.distance_km ? `${exp.distance_km} km` : '-';
       document.getElementById('detail-ascent').textContent = exp.ascent_m ? `+${exp.ascent_m} m` : '-';
       document.getElementById('detail-descent').textContent = exp.descent_m ? `-${exp.descent_m} m` : '-';
@@ -5558,12 +6138,23 @@ function detectAreaFromCoords(lat, lng) {
         if (wrapper && !wrapper.contains(e.target)) {
           hidePeakSuggestions();
         }
+        if (isActionToolbarOpen) {
+          const tb = document.getElementById('action-toolbar');
+          const tbBtn = document.getElementById('btn-toggle-action-toolbar');
+          if (tb && tbBtn && !tb.contains(e.target) && !tbBtn.contains(e.target)) {
+            toggleActionToolbar(false);
+          }
+        }
       });
 
       document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
         if (pickingTargetMode) {
           cancelLocationPicking();
+          return;
+        }
+        if (isActionToolbarOpen) {
+          toggleActionToolbar(false);
           return;
         }
         const heavyModal = document.getElementById('heavy-load-modal');
@@ -5600,6 +6191,7 @@ function detectAreaFromCoords(lat, lng) {
       await loadInitialGeoJsonData();
       updateZoomPeaks();
       updateAdminButtonIcon();
+      updateActionToolbarVisibility();
       lucide.createIcons();
     });
   </script>
