@@ -585,10 +585,6 @@
               <i data-lucide="cpu" class="w-4 h-4 text-emerald-600"></i>
               GPXファイル読込（日程・年度・入山地域・通過地点・距離・標高を自動抽出）
             </span>
-            <button type="button" onclick="loadSampleKumotoriGpx()" class="text-[11px] bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1 rounded-md font-semibold transition flex items-center gap-1">
-              <i data-lucide="sparkles" class="w-3 h-3 text-emerald-600"></i>
-              サンプルGPX試用
-            </button>
           </div>
 
           <div id="gpx-dropzone" onclick="document.getElementById('gpx-file-input').click()" class="gpx-dropzone border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-white rounded-lg p-3 text-center cursor-pointer transition">
@@ -2661,18 +2657,6 @@ function detectAreaFromCoords(lat, lng) {
       const reader = new FileReader();
       reader.onload = ev => parseAndApplyGpx(ev.target.result, f.name);
       reader.readAsText(f);
-    }
-
-    async function loadSampleKumotoriGpx() {
-      try {
-        const res = await fetch('./data/sample_kumotori.gpx', { cache: 'no-store' });
-        if (!res.ok) throw new Error('sample_kumotori.gpx not found');
-        const xml = await res.text();
-        parseAndApplyGpx(xml, 'sample_kumotori.gpx');
-      } catch (err) {
-        console.warn('サンプルGPXの読み込みに失敗しました:', err);
-        showToast('data/sample_kumotori.gpx が見つかりませんでした');
-      }
     }
 
     function clearGpxState() {
