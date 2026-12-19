@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-18T15:30:00+09:00",
+  "updated_at": "2026-12-18T15:41:49.285Z",
   "default_years": [
     2026,
     2025,
@@ -10,8 +10,8 @@
     {
       "year": 2026,
       "file": "expeditions/2026.geojson",
-      "count": 8,
-      "updated_at": "2026-12-18T13:40:00+09:00"
+      "count": 48,
+      "updated_at": "2026-12-18T15:41:49.285Z"
     },
     {
       "year": 2025,
