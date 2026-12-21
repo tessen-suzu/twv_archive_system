@@ -643,7 +643,7 @@
               </span>
               <label class="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-800 cursor-pointer select-none bg-white px-1.5 py-0.5 rounded border border-slate-300">
                 <input type="checkbox" id="detail-pin-per-segment-cb" onchange="toggleCurrentPinPerSegment(this.checked)" class="accent-slate-800 rounded">
-                <span>区間ピン表示</span>
+                <span>区間ごとにピンを立てる</span>
               </label>
             </div>
             <div id="detail-segments-buttons" class="flex flex-wrap gap-1"></div>
@@ -969,18 +969,18 @@
                 <span>長大なGPS飛び（移動区間等）の分割:</span>
               </label>
               <select id="form-jump-split-km" onchange="handleJumpSplitSettingChange()" class="px-2.5 py-1 bg-white border border-emerald-300 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-twv-600">
-                <option value="0.3">0.3 km (300m) 以上の飛びを自動分割</option>
-                <option value="0.5">0.5 km (500m) 以上の飛びを自動分割</option>
-                <option value="1">1 km 以上の飛びを自動分割</option>
-                <option value="3" selected>3 km 以上の飛びを自動分割（推奨）</option>
-                <option value="5">5 km 以上の飛びを自動分割</option>
-                <option value="10">10 km 以上の飛びを自動分割</option>
+                <option value="0.3">0.3 km (300m) 超の飛びを自動分割</option>
+                <option value="0.5">0.5 km (500m) 超の飛びを自動分割</option>
+                <option value="1">1 km 超の飛びを自動分割</option>
+                <option value="3" selected>3 km 超の飛びを自動分割（推奨）</option>
+                <option value="5">5 km 超の飛びを自動分割</option>
+                <option value="10">10 km 超の飛びを自動分割</option>
                 <option value="0">分割しない（すべての飛びを直線で接続）</option>
               </select>
             </div>
             <label class="flex items-center gap-1.5 text-[11px] font-semibold text-twv-900 cursor-pointer select-none">
-              <input type="checkbox" id="form-pin-per-segment" checked class="accent-twv-700 rounded">
-              <span>複数区間に分かれた場合、区間ごとに山行ピンを表示する（オフにすると代表座標に1本のみ表示）</span>
+              <input type="checkbox" id="form-pin-per-segment" class="accent-twv-700 rounded">
+              <span>複数区間に分かれた場合、区間ごとにピンを立てる（オフ時は代表座標に1本のみ表示）</span>
             </label>
 
             <!-- 編集時・分割しきい値変更時の簡潔な自動再計算プレビュー -->
@@ -991,8 +991,8 @@
         <!-- TWV計画書・報告書メタデータ -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">計画書ID <span class="text-[10px] font-normal text-slate-400">（任意）</span></label>
-            <input type="text" id="form-trip-id" oninput="updateTripIdDuplicateNotice()" onchange="updateTripIdDuplicateNotice()" placeholder="例: twv2025_47（空欄・記号可）" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs transition">
+            <label for="form-trip-id" class="block text-xs font-bold text-slate-700 mb-1">山行ID <span class="text-red-500">*</span></label>
+            <input type="text" id="form-trip-id" required oninput="updateTripIdDuplicateNotice()" onchange="updateTripIdDuplicateNotice()" placeholder="例: twv2026_47 / twv2026_ / twv2026" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs transition">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">年度<span class="text-red-500">*</span></label>
@@ -2018,8 +2018,18 @@
       };
     }
 
+    // 山行IDが未設定の年度のみ形式（例: twv2026）は関連付け・重複通知の対象外とする
+    function isUnassignedTripId(tripId) {
+      const s = String(tripId || '').trim();
+      return !s || /^twv\d{4}$/i.test(s);
+    }
+
+    function isLinkableTripId(tripId) {
+      return !isUnassignedTripId(tripId);
+    }
+
     function noteHasTrip(note, tripId) {
-      if (!tripId) return false;
+      if (!isLinkableTripId(tripId)) return false;
       return (note.logs || []).some(l => l.trip_id === tripId);
     }
 
@@ -2220,7 +2230,7 @@
 
       for (let i = 1; i < points.length; i++) {
         const d = calcDistanceMeters(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
-        if (d >= thresholdM) {
+        if (d > thresholdM) {
           jumpCount++;
           skippedJumpM += d;
           if (cur.length >= 2) segments.push(cur);
@@ -2315,7 +2325,7 @@
       const selfId = (typeof expOrTripId === 'object' && expOrTripId)
         ? expOrTripId.record_id
         : excludeRecordId;
-      if (!tripId) {
+      if (!isLinkableTripId(tripId)) {
         if (includeSelf && typeof expOrTripId === 'object' && expOrTripId) {
           return (!respectPublic || expOrTripId.is_public) ? [expOrTripId] : [];
         }
@@ -2377,7 +2387,7 @@
     function getExpeditionPinPoints(exp) {
       if (!exp) return [];
       const segs = getExpeditionSegments(exp);
-      const usePerSeg = segs.length > 1 && exp.pin_per_segment !== false;
+      const usePerSeg = segs.length > 1 && exp.pin_per_segment === true;
       if (usePerSeg) {
         return segs.map((segPts, idx) => {
           const mid = segPts[Math.floor(segPts.length / 2)];
@@ -3348,17 +3358,18 @@
 
         if (f.geometry) {
           if (f.geometry.type === 'MultiLineString' && Array.isArray(f.geometry.coordinates)) {
+            const flatPts = [];
             f.geometry.coordinates.forEach(segCoords => {
               if (!Array.isArray(segCoords) || segCoords.length < 2) return;
-              const pts = segCoords.map(c => [Number(c[1]), Number(c[0])]).filter(pt => !isNaN(pt[0]) && !isNaN(pt[1]));
-              if (pts.length >= 2) {
-                if (jumpSplitKm > 0) {
-                  routeSegments.push(...splitLatLngListByJump(pts, jumpSplitKm).segments);
-                } else {
-                  routeSegments.push(pts);
-                }
-              }
+              segCoords.forEach(c => {
+                const latPt = Number(c[1]);
+                const lngPt = Number(c[0]);
+                if (!isNaN(latPt) && !isNaN(lngPt)) flatPts.push([latPt, lngPt]);
+              });
             });
+            if (flatPts.length >= 2) {
+              routeSegments = splitLatLngListByJump(flatPts, jumpSplitKm).segments;
+            }
           } else if (f.geometry.type === 'LineString' && Array.isArray(f.geometry.coordinates)) {
             const pts = f.geometry.coordinates.map(c => [Number(c[1]), Number(c[0])]).filter(pt => !isNaN(pt[0]) && !isNaN(pt[1]));
             if (pts.length >= 2) {
@@ -3421,7 +3432,7 @@
           plan_doc_url: p.plan_doc_url || '',
           fb_doc_url: p.fb_doc_url || '',
           jump_split_km: jumpSplitKm,
-          pin_per_segment: p.pin_per_segment !== false && p.pin_per_segment !== 'false',
+          pin_per_segment: p.pin_per_segment === true || p.pin_per_segment === 'true',
           routeSegments,
           route: flatRoute
         };
@@ -4550,7 +4561,7 @@
       const activeExp = getExpeditionByRecordId(currentDetailRecordId);
       const isActive = exp.record_id === currentDetailRecordId;
       const isRelatedSibling = Boolean(
-        !isActive && activeExp && activeExp.trip_id && exp.trip_id && activeExp.trip_id === exp.trip_id
+        !isActive && activeExp && isLinkableTripId(activeExp.trip_id) && isLinkableTripId(exp.trip_id) && activeExp.trip_id === exp.trip_id
       );
       const distInfo = getExpeditionDistanceInfo(exp);
       const distBadgeHtml = distInfo.km !== null
@@ -4633,7 +4644,7 @@
       // 同じ trip_id を持つ記録を最新日程位置で1グループに束ね、両者/三者以上を明確に視認可能にする
       const byTripIdInList = new Map();
       list.forEach(e => {
-        if (!e.trip_id) return;
+        if (!isLinkableTripId(e.trip_id)) return;
         if (!byTripIdInList.has(e.trip_id)) byTripIdInList.set(e.trip_id, []);
         byTripIdInList.get(e.trip_id).push(e);
       });
@@ -4642,7 +4653,7 @@
       const emittedTripIds = new Set();
       list.forEach(exp => {
         const tid = exp.trip_id;
-        if (tid && byTripIdInList.get(tid).length > 1) {
+        if (isLinkableTripId(tid) && byTripIdInList.get(tid)?.length > 1) {
           if (emittedTripIds.has(tid)) return;
           emittedTripIds.add(tid);
           const members = [...byTripIdInList.get(tid)].sort(compareRelatedExpeditionsAsc);
@@ -5134,7 +5145,7 @@
 
     function updateSidebarActiveCardStyles() {
       const activeExp = getExpeditionByRecordId(currentDetailRecordId);
-      const activeTripId = activeExp?.trip_id || '';
+      const activeTripId = isLinkableTripId(activeExp?.trip_id) ? activeExp.trip_id : '';
       document.querySelectorAll('#record-list .record-card').forEach(el => {
         const isActive = el.dataset.recordId === currentDetailRecordId;
         const isRelatedSibling = Boolean(
@@ -5509,7 +5520,7 @@
       if (!box || !titleEl || !listEl) return;
 
       const siblings = getRelatedExpeditions(exp, { includeSelf: true, respectPublic: isPublicPreview });
-      if (!exp.trip_id || siblings.length <= 1) {
+      if (!isLinkableTripId(exp.trip_id) || siblings.length <= 1) {
         box.classList.add('hidden');
         listEl.innerHTML = '';
         return;
@@ -5585,7 +5596,8 @@
       hoveredRecordId = null;
 
       // 関連グループ選択状態の管理（同ID内移動は維持、別ID・未設定への移動は切替）
-      const newTripId = String(exp.trip_id || '').trim();
+      const rawNewTripId = String(exp.trip_id || '').trim();
+      const newTripId = isLinkableTripId(rawNewTripId) ? rawNewTripId : '';
       if (!newTripId || newTripId !== prevTripId) {
         if (isolationMode === 'group') {
           isolationMode = 'none';
@@ -5685,7 +5697,7 @@
       if (segBox && segBtnsEl && segPinCb) {
         if (segs.length > 1) {
           segBox.classList.remove('hidden');
-          segPinCb.checked = exp.pin_per_segment !== false;
+          segPinCb.checked = exp.pin_per_segment === true;
           segBtnsEl.innerHTML = segs.map((segPts, idx) => {
             const segKm = calcSegmentDistanceKm(segPts);
             return `
@@ -5846,7 +5858,7 @@
         rebuildFilterControls();
       }
       renderMapPins(lastFilteredExp, lastFilteredNotes);
-      showToast(checked ? '分割区間ごとに山行ピンを表示します' : '代表座標に山行ピンを1本のみ表示します');
+      showToast(checked ? '区間ごとにピンを立てる設定にしました' : '代表座標にピンを1本のみ表示します');
     }
 
     function focusCoordInVisibleMap(lat, lng, zoom = 15) {
@@ -6000,10 +6012,7 @@ function detectAreaFromCoords(lat, lng) {
         })).filter(w => !isNaN(w.lat) && !isNaN(w.lng));
 
         const rawPoints = [];
-        const segBreakIndices = new Set();
         nodeGroups.forEach(group => {
-          const groupStartIdx = rawPoints.length;
-          let addedInGroup = 0;
           group.forEach(n => {
             const lat = parseFloat(n.getAttribute('lat'));
             const lng = parseFloat(n.getAttribute('lon'));
@@ -6016,11 +6025,7 @@ function detectAreaFromCoords(lat, lng) {
             const timeVal = timeText ? Date.parse(timeText) : null;
             const timeMs = (timeVal !== null && Number.isFinite(timeVal)) ? timeVal : null;
             rawPoints.push({ lat, lng, ele, timeMs });
-            addedInGroup++;
           });
-          if (addedInGroup > 0 && groupStartIdx > 0) {
-            segBreakIndices.add(groupStartIdx);
-          }
         });
 
         if (rawPoints.length < 2) {
@@ -6039,8 +6044,9 @@ function detectAreaFromCoords(lat, lng) {
           document.getElementById('form-start-date').value = startIso;
           document.getElementById('form-fiscal-year').value = computeFiscalYear(startIso);
           const tripInput = document.getElementById('form-trip-id');
-          if (/^twv\d{4}_$/.test(tripInput.value)) {
-            tripInput.value = `twv${computeFiscalYear(startIso)}_`;
+          const curTripVal = tripInput.value.trim();
+          if (/^twv\d{4}_?$/i.test(curTripVal)) {
+            tripInput.value = `twv${computeFiscalYear(startIso)}${curTripVal.endsWith('_') ? '_' : ''}`;
             updateTripIdDuplicateNotice();
           }
         }
@@ -6066,7 +6072,6 @@ function detectAreaFromCoords(lat, lng) {
         parsedGpxState = {
           fileName,
           rawPoints,
-          segBreakIndices,
           distanceKm: 0,
           ascentM: 0,
           descentM: 0,
@@ -6161,7 +6166,7 @@ function detectAreaFromCoords(lat, lng) {
       const segText = segsChanged
         ? `${prevSegs.length} → ${splitRes.segments.length}区間`
         : `${splitRes.segments.length}区間`;
-      noticeEl.textContent = `保存時に自動再計算: ${segText} / 総距離 ${prevDistKm} → ${newDistKm.toFixed(1)}km（しきい値未満の飛びは距離に含めます。標高差はGPX再読込時のみ更新）`;
+      noticeEl.textContent = `保存時に自動再計算: ${segText} / 総距離 ${prevDistKm} → ${newDistKm.toFixed(1)}km（しきい値以下の飛びは分割せず距離に含めます。標高差はGPX再読込時のみ更新）`;
       noticeEl.classList.remove('hidden');
 
       previewLayerGroup.clearLayers();
@@ -6190,14 +6195,12 @@ function detectAreaFromCoords(lat, lng) {
       const jumpThresholdM = jumpSplitKm > 0 ? jumpSplitKm * 1000 : Infinity;
 
       const { rawPoints, matchedWaypoints } = parsedGpxState;
-      const segBreakIndices = parsedGpxState.segBreakIndices || new Set();
-      // GPXセグメント境界および長距離飛び区間を除外した歩行累積距離・標高差を計算
+      // 分割しきい値を超える長距離飛び区間のみを除外した歩行累積距離・標高差を計算
       const cumDist = [0];
       let walkDistM = 0;
       let ascentM = 0;
       let descentM = 0;
       let jumpCount = 0;
-      let segBreakCount = 0;
       let skippedJumpM = 0;
       const breakIndices = new Set();
 
@@ -6205,12 +6208,9 @@ function detectAreaFromCoords(lat, lng) {
         const prev = rawPoints[i - 1];
         const cur = rawPoints[i];
         const d = calcDistanceMeters(prev.lat, prev.lng, cur.lat, cur.lng);
-        const isSegBreak = segBreakIndices.has(i);
-        const isDistJump = d >= jumpThresholdM;
-        if (isSegBreak || isDistJump) {
+        if (d > jumpThresholdM) {
           breakIndices.add(i);
-          if (isSegBreak) segBreakCount++;
-          else jumpCount++;
+          jumpCount++;
           skippedJumpM += d;
           cumDist.push(walkDistM);
         } else {
@@ -6295,11 +6295,8 @@ function detectAreaFromCoords(lat, lng) {
 
       const jumpInfoEl = document.getElementById('gpx-jump-info');
       if (jumpInfoEl) {
-        if (jumpCount > 0 || segBreakCount > 0) {
-          const reasons = [];
-          if (segBreakCount > 0) reasons.push(`GPXセグメント区切り ${segBreakCount} 箇所`);
-          if (jumpCount > 0) reasons.push(`長大な飛び ${jumpCount} 箇所`);
-          jumpInfoEl.textContent = `${reasons.join('・')}を検出し ${processedSegments.length} 区間に分割しました（区間接続の直線 計 ${(skippedJumpM / 1000).toFixed(1)} km を非表示・総距離から除外）`;
+        if (jumpCount > 0) {
+          jumpInfoEl.textContent = `しきい値超の飛び ${jumpCount} 箇所を検出し ${processedSegments.length} 区間に分割しました（区間接続の直線 計 ${(skippedJumpM / 1000).toFixed(1)} km を非表示・総距離から除外）`;
           jumpInfoEl.classList.remove('hidden');
         } else {
           jumpInfoEl.classList.add('hidden');
@@ -6334,7 +6331,7 @@ function detectAreaFromCoords(lat, lng) {
         input.classList.toggle('border-slate-300', !warn);
       };
 
-      if (!tripId) {
+      if (!isLinkableTripId(tripId)) {
         box.classList.add('hidden');
         box.innerHTML = '';
         setInputHighlight(false);
@@ -6383,7 +6380,7 @@ function detectAreaFromCoords(lat, lng) {
       box.innerHTML = `
         <div class="flex items-start gap-1.5 font-bold text-amber-900 leading-snug">
           <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
-          <span>同じ計画書ID「<span class="font-mono">${escapeHtml(tripId)}</span>」の記録が既に ${matches.length} 件あります（そのまま保存すると <strong>${matches.length + 1}件目</strong> として関連付けられます）。</span>
+          <span>同じ山行ID「<span class="font-mono">${escapeHtml(tripId)}</span>」の記録が既に ${matches.length} 件あります（そのまま保存すると <strong>${matches.length + 1}件目</strong> として関連付けられます）。</span>
         </div>
         <div class="space-y-1 max-h-24 overflow-y-auto">${rowsHtml}</div>
         ${noteLineHtml}
@@ -6418,7 +6415,7 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('form-end-date').value = today;
       document.getElementById('form-public').value = 'true';
       document.getElementById('form-jump-split-km').value = String(DEFAULT_JUMP_SPLIT_KM);
-      document.getElementById('form-pin-per-segment').checked = true;
+      document.getElementById('form-pin-per-segment').checked = false;
 
       clearGpxState();
       updateTripIdDuplicateNotice();
@@ -6459,13 +6456,13 @@ function detectAreaFromCoords(lat, lng) {
         const customOpt = document.createElement('option');
         customOpt.value = splitVal;
         customOpt.dataset.customSplit = 'true';
-        customOpt.textContent = splitNum === 0 ? '分割しない（すべての飛びを直線で接続）' : `${splitNum} km 以上の飛びを自動分割（現在値）`;
+        customOpt.textContent = splitNum === 0 ? '分割しない（すべての飛びを直線で接続）' : `${splitNum} km 超の飛びを自動分割（現在値）`;
         splitSel.insertBefore(customOpt, splitSel.firstChild);
       }
       splitSel.value = splitVal;
       editingOriginalSplitKm = splitNum;
       hasManualFormCoords = false;
-      document.getElementById('form-pin-per-segment').checked = exp.pin_per_segment !== false;
+      document.getElementById('form-pin-per-segment').checked = exp.pin_per_segment === true;
 
       editingReturnRecordId = exp.record_id;
       clearGpxState();
@@ -6490,6 +6487,11 @@ function detectAreaFromCoords(lat, lng) {
       e.preventDefault();
       const editRecordId = document.getElementById('form-edit-record-id').value;
       const tripId = document.getElementById('form-trip-id').value.trim();
+      if (!tripId) {
+        showToast('山行IDを入力してください（未設定の場合は twv2026 等の年度形式）');
+        document.getElementById('form-trip-id').focus();
+        return;
+      }
       const fiscalYear = Number(document.getElementById('form-fiscal-year').value);
       const category = document.getElementById('form-category').value;
       const campType = document.getElementById('form-camp-type').value;
@@ -6522,7 +6524,7 @@ function detectAreaFromCoords(lat, lng) {
       let lat = parseFloat(document.getElementById('form-lat').value);
       let lng = parseFloat(document.getElementById('form-lng').value);
       const jumpSplitKm = Number(document.getElementById('form-jump-split-km')?.value ?? DEFAULT_JUMP_SPLIT_KM);
-      const pinPerSegment = document.getElementById('form-pin-per-segment')?.checked !== false;
+      const pinPerSegment = Boolean(document.getElementById('form-pin-per-segment')?.checked);
 
       // 未読込の既存年度へ保存・移動する場合は、上書き消失を防ぐため先に既存年度データを読み込む
       const targetYearEntry = getManifestYearEntry(fiscalYear);
@@ -6605,11 +6607,11 @@ function detectAreaFromCoords(lat, lng) {
       let notesRetainedOldTripId = false;
       if (existingIdx !== -1) {
         expeditions[existingIdx] = recordObj;
-        // 他に同じ旧計画書IDを持つ記録がなく、かつ新IDが空欄でない場合のみ地点ピンの紐づけIDを追従変更
-        if (prevTripId && prevTripId !== tripId && !expeditions.some(x => x.trip_id === prevTripId)) {
+        // 他に同じ旧山行IDを持つ記録がなく、かつ新IDが設定済みIDの場合のみ地点ピンの紐づけIDを追従変更
+        if (isLinkableTripId(prevTripId) && prevTripId !== tripId && !expeditions.some(x => x.trip_id === prevTripId)) {
           const linkedNotes = fieldNotes.filter(n => noteHasTrip(n, prevTripId));
           if (linkedNotes.length > 0) {
-            if (tripId) {
+            if (isLinkableTripId(tripId)) {
               linkedNotes.forEach(n => {
                 (n.logs || []).forEach(l => {
                   if (l.trip_id === prevTripId) {
@@ -6644,13 +6646,13 @@ function detectAreaFromCoords(lat, lng) {
       applyFilters();
       openDetailDrawer(recordId, true);
       const savedLabel = tripId ? `[${tripId}]` : `「${title}」`;
-      const sameTripCountAfterSave = tripId ? getRelatedExpeditions(tripId, { includeSelf: true, respectPublic: false }).length : 0;
+      const sameTripCountAfterSave = isLinkableTripId(tripId) ? getRelatedExpeditions(tripId, { includeSelf: true, respectPublic: false }).length : 0;
       const relatedNotice = sameTripCountAfterSave > 1 ? `（同IDの記録 計${sameTripCountAfterSave}件と関連付け）` : '';
       const extraNotices = [
         relatedNotice,
         resplitNotice,
         notesTripIdUpdated ? '※紐づく地点ピンのIDも更新したため field_notes.geojson も出力してください' : '',
-        notesRetainedOldTripId ? `※ID空欄化のため地点ピンは旧ID「${prevTripId}」を保持しました` : ''
+        notesRetainedOldTripId ? `※未設定IDへの変更のため地点ピンは旧ID「${prevTripId}」を保持しました` : ''
       ].filter(Boolean).join(' ');
       const baseMsg = existingIdx !== -1
         ? `山行記録 ${savedLabel} を更新しました（GeoJSON出力から保存してください）`
@@ -6748,8 +6750,10 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('note-trip-search').value = '';
       document.getElementById('note-trip-show-all').checked = false;
       noteTripCandidatesCache = null;
-      const activeTripId = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
-      populateNoteTripIdSelect(defaultTripId || activeTripId);
+      const rawActiveTid = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
+      const activeTripId = isLinkableTripId(rawActiveTid) ? rawActiveTid : '';
+      const effectiveDefaultTid = isLinkableTripId(defaultTripId) ? defaultTripId : activeTripId;
+      populateNoteTripIdSelect(effectiveDefaultTid);
       applyEstimatedDateForSelectedTrip();
 
       editingNoteLogs = JSON.parse(JSON.stringify(note.logs || []));
@@ -6832,12 +6836,14 @@ function detectAreaFromCoords(lat, lng) {
     // 12. 汎用地点ピンの任意プロット・編集・削除モーダル
     // =========================================================================
     function startPinPlotting() {
-      presetPinTripId = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
+      const curTid = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
+      presetPinTripId = isLinkableTripId(curTid) ? curTid : '';
       startLocationPicking('pin');
     }
 
     function startPinPlottingForTrip() {
-      presetPinTripId = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
+      const curTid = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
+      presetPinTripId = isLinkableTripId(curTid) ? curTid : '';
       setDetailPanelCollapsed(true);
       startLocationPicking('pin');
     }
@@ -6994,7 +7000,7 @@ function detectAreaFromCoords(lat, lng) {
     function buildNoteTripCandidates(lat, lng) {
       const grouped = new Map();
       expeditions.forEach(e => {
-        if (!e.trip_id) return;
+        if (!isLinkableTripId(e.trip_id)) return;
         const { distM, ratio, hasTrack } = calcPointToExpeditionMetrics(e, lat, lng);
         const existing = grouped.get(e.trip_id);
         if (!existing) {
@@ -7275,7 +7281,7 @@ function detectAreaFromCoords(lat, lng) {
               plan_doc_url: exp.plan_doc_url,
               fb_doc_url: exp.fb_doc_url,
               jump_split_km: (exp.jump_split_km !== undefined && exp.jump_split_km !== null) ? Number(exp.jump_split_km) : DEFAULT_JUMP_SPLIT_KM,
-              pin_per_segment: exp.pin_per_segment !== false
+              pin_per_segment: exp.pin_per_segment === true
             }
           };
         })
@@ -7727,7 +7733,8 @@ function detectAreaFromCoords(lat, lng) {
             if (existing) {
               openEditNoteModal(existing.note_id);
             } else {
-              openAddNoteModal(wp.lat, wp.lng, getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '');
+              const activeTid = getExpeditionByRecordId(currentDetailRecordId)?.trip_id || '';
+              openAddNoteModal(wp.lat, wp.lng, isLinkableTripId(activeTid) ? activeTid : '');
               document.getElementById('note-title').value = wp.name;
               document.getElementById('note-type').value = trailheadCfg.name;
             }
