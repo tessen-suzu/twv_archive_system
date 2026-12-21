@@ -969,8 +969,10 @@
                 <span>長大なGPS飛び（移動区間等）の分割:</span>
               </label>
               <select id="form-jump-split-km" onchange="handleJumpSplitSettingChange()" class="px-2.5 py-1 bg-white border border-emerald-300 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-twv-600">
-                <option value="3" selected>3 km 以上の飛びを自動分割（推奨）</option>
+                <option value="0.3">0.3 km (300m) 以上の飛びを自動分割</option>
+                <option value="0.5">0.5 km (500m) 以上の飛びを自動分割</option>
                 <option value="1">1 km 以上の飛びを自動分割</option>
+                <option value="3" selected>3 km 以上の飛びを自動分割（推奨）</option>
                 <option value="5">5 km 以上の飛びを自動分割</option>
                 <option value="10">10 km 以上の飛びを自動分割</option>
                 <option value="0">分割しない（すべての飛びを直線で接続）</option>
@@ -980,6 +982,9 @@
               <input type="checkbox" id="form-pin-per-segment" checked class="accent-twv-700 rounded">
               <span>複数区間に分かれた場合、区間ごとに山行ピンを表示する（オフにすると代表座標に1本のみ表示）</span>
             </label>
+
+            <!-- 編集時・分割しきい値変更時の簡潔な自動再計算プレビュー -->
+            <div id="edit-resplit-notice" class="hidden bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-900 font-medium leading-snug"></div>
           </div>
         </div>
 
@@ -995,7 +1000,7 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">山行形態 <span class="text-red-500">*</span></label>
-            <select id="form-category" onchange="refreshGpxSimplification()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
+            <select id="form-category" onchange="parsedGpxState ? refreshGpxSimplification() : updateEditResplitNotice()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">合宿・企画種別 <span class="text-red-500">*</span></label>
@@ -1054,8 +1059,8 @@
             </button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <input type="number" step="any" id="form-lat" required value="35.8555" placeholder="緯度" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs">
-            <input type="number" step="any" id="form-lng" required value="138.9438" placeholder="経度" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs">
+            <input type="number" step="any" id="form-lat" required value="35.8555" oninput="markFormCoordsManual()" placeholder="緯度" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs">
+            <input type="number" step="any" id="form-lng" required value="138.9438" oninput="markFormCoordsManual()" placeholder="経度" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs">
           </div>
         </div>
 
@@ -2112,6 +2117,8 @@
     let keywordDebounceTimer = null;
 
     let parsedGpxState = null;
+    let editingOriginalSplitKm = DEFAULT_JUMP_SPLIT_KM;
+    let hasManualFormCoords = false;
     let pickingTargetMode = null;
     let presetPinTripId = null;
     let editingNoteLogs = [];
@@ -2227,10 +2234,25 @@
       return { segments, jumpCount, skippedJumpM };
     }
 
+    function areSegmentsEqual(segsA, segsB) {
+      if ((segsA || []).length !== (segsB || []).length) return false;
+      for (let i = 0; i < segsA.length; i++) {
+        const a = segsA[i];
+        const b = segsB[i];
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+        if (a.length === 0) continue;
+        const a0 = a[0], b0 = b[0];
+        const aL = a[a.length - 1], bL = b[b.length - 1];
+        if (a0[0] !== b0[0] || a0[1] !== b0[1] || aL[0] !== bL[0] || aL[1] !== bL[1]) return false;
+      }
+      return true;
+    }
+
     function resplitSegments(segments, thresholdKm) {
       const flat = [];
       (segments || []).forEach(seg => {
-        (seg || []).forEach(pt => flat.push(pt));
+        if (!Array.isArray(seg)) return;
+        seg.forEach(pt => flat.push(pt));
       });
       return splitLatLngListByJump(flat, thresholdKm);
     }
@@ -2241,6 +2263,17 @@
       for (let i = 1; i < segPts.length; i++) {
         totalM += calcDistanceMeters(segPts[i - 1][0], segPts[i - 1][1], segPts[i][0], segPts[i][1]);
       }
+      return Number((totalM / 1000).toFixed(1));
+    }
+
+    function calcSegmentsTotalDistanceKm(segments) {
+      let totalM = 0;
+      (segments || []).forEach(segPts => {
+        if (!Array.isArray(segPts) || segPts.length < 2) return;
+        for (let i = 1; i < segPts.length; i++) {
+          totalM += calcDistanceMeters(segPts[i - 1][0], segPts[i - 1][1], segPts[i][0], segPts[i][1]);
+        }
+      });
       return Number((totalM / 1000).toFixed(1));
     }
 
@@ -2309,9 +2342,9 @@
       }
       const segs = getExpeditionSegments(exp);
       if (segs.length > 0) {
-        const total = segs.reduce((sum, seg) => sum + calcSegmentDistanceKm(seg), 0);
+        const total = calcSegmentsTotalDistanceKm(segs);
         if (Number.isFinite(total) && total > 0) {
-          return { km: Number(total.toFixed(1)), isEstimated: true };
+          return { km: total, isEstimated: true };
         }
       }
       return { km: null, isEstimated: false };
@@ -6027,6 +6060,9 @@ function detectAreaFromCoords(lat, lng) {
           areaSel.value = detectedArea;
         }
 
+        hasManualFormCoords = false;
+        const editResplitNoticeOnGpx = document.getElementById('edit-resplit-notice');
+        if (editResplitNoticeOnGpx) editResplitNoticeOnGpx.classList.add('hidden');
         parsedGpxState = {
           fileName,
           rawPoints,
@@ -6076,11 +6112,73 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('gpx-status-box').classList.add('hidden');
       const jumpInfoEl = document.getElementById('gpx-jump-info');
       if (jumpInfoEl) jumpInfoEl.classList.add('hidden');
+      updateEditResplitNotice();
+    }
+
+    function markFormCoordsManual() {
+      hasManualFormCoords = true;
+    }
+
+    function updateEditResplitNotice() {
+      const noticeEl = document.getElementById('edit-resplit-notice');
+      if (!noticeEl) return;
+      const editId = document.getElementById('form-edit-record-id')?.value || '';
+      const prevExp = editId ? getExpeditionByRecordId(editId) : null;
+      const prevSegs = prevExp ? getExpeditionSegments(prevExp) : [];
+      const jumpSplitKm = Number(document.getElementById('form-jump-split-km')?.value ?? DEFAULT_JUMP_SPLIT_KM);
+
+      if (parsedGpxState || !prevExp || prevSegs.length === 0) {
+        noticeEl.classList.add('hidden');
+        if (!parsedGpxState) previewLayerGroup.clearLayers();
+        return;
+      }
+
+      if (editingOriginalSplitKm === jumpSplitKm) {
+        noticeEl.classList.add('hidden');
+        previewLayerGroup.clearLayers();
+        if (!hasManualFormCoords && Number.isFinite(Number(prevExp.lat)) && Number.isFinite(Number(prevExp.lng))) {
+          document.getElementById('form-lat').value = Number(prevExp.lat);
+          document.getElementById('form-lng').value = Number(prevExp.lng);
+        }
+        return;
+      }
+
+      const splitRes = resplitSegments(prevSegs, jumpSplitKm);
+      const segsChanged = !areSegmentsEqual(prevSegs, splitRes.segments);
+      const prevDistKm = (prevExp.distance_km !== null && prevExp.distance_km !== undefined && Number.isFinite(Number(prevExp.distance_km)))
+        ? `${Number(prevExp.distance_km).toFixed(1)}km`
+        : '未登録';
+      const newDistKm = calcSegmentsTotalDistanceKm(splitRes.segments);
+
+      if (!hasManualFormCoords) {
+        const rep = computeRepresentativeCoord(splitRes.segments, prevExp.lat, prevExp.lng);
+        if (Number.isFinite(rep[0]) && Number.isFinite(rep[1])) {
+          document.getElementById('form-lat').value = rep[0].toFixed(5);
+          document.getElementById('form-lng').value = rep[1].toFixed(5);
+        }
+      }
+
+      const segText = segsChanged
+        ? `${prevSegs.length} → ${splitRes.segments.length}区間`
+        : `${splitRes.segments.length}区間`;
+      noticeEl.textContent = `保存時に自動再計算: ${segText} / 総距離 ${prevDistKm} → ${newDistKm.toFixed(1)}km（しきい値未満の飛びは距離に含めます。標高差はGPX再読込時のみ更新）`;
+      noticeEl.classList.remove('hidden');
+
+      previewLayerGroup.clearLayers();
+      if (segsChanged) {
+        const cat = document.getElementById('form-category').value;
+        const hex = getCategoryHex(cat);
+        splitRes.segments.forEach(segPts => {
+          L.polyline(segPts, { color: hex, weight: 5, dashArray: '6,6' }).addTo(previewLayerGroup);
+        });
+      }
     }
 
     function handleJumpSplitSettingChange() {
       if (parsedGpxState) {
         refreshGpxSimplification();
+      } else {
+        updateEditResplitNotice();
       }
     }
 
@@ -6296,9 +6394,18 @@ function detectAreaFromCoords(lat, lng) {
       lucide.createIcons();
     }
 
+    function resetCustomJumpSplitOptions() {
+      const splitSel = document.getElementById('form-jump-split-km');
+      if (!splitSel) return;
+      splitSel.querySelectorAll('option[data-custom-split="true"]').forEach(opt => opt.remove());
+    }
+
     function openAddExpeditionModal() {
       editingReturnRecordId = null;
+      editingOriginalSplitKm = DEFAULT_JUMP_SPLIT_KM;
+      hasManualFormCoords = false;
       syncMasterDrivenSelects();
+      resetCustomJumpSplitOptions();
       document.getElementById('form-edit-record-id').value = '';
       document.getElementById('exp-modal-title').textContent = '新規山行記録の登録';
       document.getElementById('form-delete-exp-btn').classList.add('hidden');
@@ -6342,13 +6449,22 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('form-lat').value = exp.lat;
       document.getElementById('form-lng').value = exp.lng;
 
-      const splitVal = (exp.jump_split_km !== undefined && exp.jump_split_km !== null) ? String(exp.jump_split_km) : String(DEFAULT_JUMP_SPLIT_KM);
+      resetCustomJumpSplitOptions();
+      const splitNum = (exp.jump_split_km !== undefined && exp.jump_split_km !== null && Number.isFinite(Number(exp.jump_split_km)) && Number(exp.jump_split_km) >= 0)
+        ? Number(exp.jump_split_km)
+        : DEFAULT_JUMP_SPLIT_KM;
+      const splitVal = String(splitNum);
       const splitSel = document.getElementById('form-jump-split-km');
-      if (Array.from(splitSel.options).some(o => o.value === splitVal)) {
-        splitSel.value = splitVal;
-      } else {
-        splitSel.value = String(DEFAULT_JUMP_SPLIT_KM);
+      if (!Array.from(splitSel.options).some(o => o.value === splitVal)) {
+        const customOpt = document.createElement('option');
+        customOpt.value = splitVal;
+        customOpt.dataset.customSplit = 'true';
+        customOpt.textContent = splitNum === 0 ? '分割しない（すべての飛びを直線で接続）' : `${splitNum} km 以上の飛びを自動分割（現在値）`;
+        splitSel.insertBefore(customOpt, splitSel.firstChild);
       }
+      splitSel.value = splitVal;
+      editingOriginalSplitKm = splitNum;
+      hasManualFormCoords = false;
       document.getElementById('form-pin-per-segment').checked = exp.pin_per_segment !== false;
 
       editingReturnRecordId = exp.record_id;
@@ -6403,8 +6519,8 @@ function detectAreaFromCoords(lat, lng) {
         return;
       }
 
-      const lat = parseFloat(document.getElementById('form-lat').value);
-      const lng = parseFloat(document.getElementById('form-lng').value);
+      let lat = parseFloat(document.getElementById('form-lat').value);
+      let lng = parseFloat(document.getElementById('form-lng').value);
       const jumpSplitKm = Number(document.getElementById('form-jump-split-km')?.value ?? DEFAULT_JUMP_SPLIT_KM);
       const pinPerSegment = document.getElementById('form-pin-per-segment')?.checked !== false;
 
@@ -6434,12 +6550,26 @@ function detectAreaFromCoords(lat, lng) {
         routeSegments = parsedGpxState.processedSegments || [];
       } else if (prevExp) {
         const prevSegs = getExpeditionSegments(prevExp);
-        if (prevSegs.length > 0 && Number(prevExp.jump_split_km ?? DEFAULT_JUMP_SPLIT_KM) !== jumpSplitKm) {
+        const prevSplitKm = Number(prevExp.jump_split_km ?? DEFAULT_JUMP_SPLIT_KM);
+        if (prevSegs.length > 0 && prevSplitKm !== jumpSplitKm) {
           routeSegments = resplitSegments(prevSegs, jumpSplitKm).segments;
-          if (routeSegments.length !== prevSegs.length) {
-            distanceKm = Number(routeSegments.reduce((sum, seg) => sum + calcSegmentDistanceKm(seg), 0).toFixed(1));
-            resplitNotice = '（区間分割変更に伴い総距離を再計算。標高差はGPX再読込時に更新）';
+          const segsChanged = !areSegmentsEqual(prevSegs, routeSegments);
+          const oldDistLabel = (prevExp.distance_km !== null && prevExp.distance_km !== undefined && Number.isFinite(Number(prevExp.distance_km)))
+            ? `${Number(prevExp.distance_km).toFixed(1)}km`
+            : '未登録';
+          distanceKm = calcSegmentsTotalDistanceKm(routeSegments);
+          const notices = [];
+          if (segsChanged) {
+            notices.push(`${prevSegs.length}→${routeSegments.length}区間`);
           }
+          notices.push(`総距離${oldDistLabel}→${distanceKm.toFixed(1)}km`);
+          if (!hasManualFormCoords) {
+            const rep = computeRepresentativeCoord(routeSegments, lat, lng);
+            lat = Number(rep[0].toFixed(5));
+            lng = Number(rep[1].toFixed(5));
+            notices.push('代表座標更新');
+          }
+          resplitNotice = `（分割設定変更に伴い再計算: ${notices.join('・')}。標高差はGPX再読込時のみ更新）`;
         } else {
           routeSegments = prevSegs;
         }
@@ -6740,6 +6870,7 @@ function detectAreaFromCoords(lat, lng) {
       cancelLocationPicking();
 
       if (mode === 'main') {
+        hasManualFormCoords = true;
         document.getElementById('form-lat').value = lat;
         document.getElementById('form-lng').value = lng;
         document.getElementById('expedition-modal').classList.remove('hidden');
