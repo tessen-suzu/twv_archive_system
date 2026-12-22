@@ -3745,7 +3745,7 @@
           olderBody.classList.toggle('hidden', !isOlderYearsExpanded);
           if (olderChev) olderChev.classList.toggle('rotate-180', isOlderYearsExpanded);
 
-          // 年代別グループ化（2010年代・2000年代・1990年代...）
+          // 年代別グループ化
           const decadeMap = new Map();
           olderYears.forEach(y => {
             const dec = Math.floor(y / 10) * 10;
@@ -3890,8 +3890,8 @@
         if (hiddenCampTypesList.length > 0) {
           hiddenWrapper.classList.remove('hidden');
           toggleHiddenBtn.textContent = showHiddenCampTypes
-            ? `さらにみるを閉じる（過去の企画種別 ${hiddenCampTypesList.length}件）`
-            : `さらにみる（過去の企画種別 +${hiddenCampTypesList.length}）`;
+            ? `閉じる ${hiddenCampTypesList.length}件`
+            : `さらに見る +${hiddenCampTypesList.length}`;
           hiddenContainer.innerHTML = hiddenCampTypesList.map(item => renderCampChip(item, true)).join('');
           hiddenContainer.classList.toggle('hidden', !showHiddenCampTypes);
         } else {
