@@ -452,15 +452,28 @@
           </button>
 
           <div id="camptype-section-body" class="hidden pt-1.5 mt-1 border-t border-slate-100 space-y-1">
-            <div class="flex items-center justify-end gap-1.5">
+            <div class="flex items-center justify-end gap-1.5 flex-wrap">
               <button type="button" id="toggle-other-camptypes-btn" onclick="toggleOtherCampTypes()" class="hidden text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium"></button>
               <button type="button" onclick="selectAllCampTypes()" class="text-[10px] text-twv-700 hover:underline font-medium">全選択</button>
               <button type="button" onclick="clearAllCampTypes()" class="text-[10px] text-slate-500 hover:text-slate-800 hover:underline font-medium">全解除</button>
             </div>
             <div id="camptype-filter-chips" class="flex flex-wrap gap-1"></div>
             <div id="camptype-other-chips" class="hidden flex flex-wrap gap-1 mt-1 pt-1 border-t border-dashed border-slate-200"></div>
+            <div id="camptype-hidden-wrapper" class="hidden pt-1 border-t border-dashed border-slate-200 space-y-1">
+              <button type="button" id="toggle-hidden-camptypes-btn" onclick="toggleHiddenCampTypes()" class="text-[10px] text-amber-800 hover:text-amber-950 hover:underline font-bold flex items-center gap-1"></button>
+              <div id="camptype-hidden-chips" class="hidden flex flex-wrap gap-1"></div>
+            </div>
           </div>
         </div>
+
+        <!-- 個人山行の検索対象切替（デフォルトOFF） -->
+        <label class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-md px-2 py-1 cursor-pointer select-none hover:bg-teal-50/50 transition">
+          <span class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+            <input type="checkbox" id="filter-include-personal" onchange="toggleIncludePersonal(this.checked)" class="accent-teal-700 rounded">
+            <span>個人山行を含める</span>
+          </span>
+          <span id="personal-count-badge" class="text-[10px] font-mono text-slate-400">0件</span>
+        </label>
 
         <!-- 入山地域 & 地点ピン種別フィルタ（コンパクト1行配置） -->
         <div class="grid grid-cols-2 gap-1.5">
@@ -810,6 +823,10 @@
                 <span class="text-[10px] font-bold text-slate-500">優先表示する形態（未選択=共通）:</span>
                 <div id="admin-new-camptype-cats" class="flex flex-wrap gap-1"></div>
               </div>
+              <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none pt-0.5">
+                <input type="checkbox" id="admin-new-camptype-hidden" class="accent-amber-600 rounded">
+                <span>検索欄ではデフォルト非表示（「さらにみる」内に格納・旧種別用）</span>
+              </label>
             </form>
             <div id="admin-list-camptypes" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-y-auto max-h-72 bg-slate-50/40"></div>
           </div>
@@ -884,7 +901,7 @@
   <!-- モーダル①：山行登録・編集（GPX登録） -->
   <div id="expedition-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden border border-slate-200">
-      <div class="px-5 py-3.5 bg-twv-900 text-white flex items-center justify-between shrink-0">
+      <div id="exp-modal-header" class="px-5 py-3.5 bg-twv-900 text-white flex items-center justify-between shrink-0 transition-colors">
         <div class="flex items-center gap-2">
           <i data-lucide="route" class="w-5 h-5 text-emerald-300"></i>
           <h3 id="exp-modal-title" class="font-bold text-sm sm:text-base">新規山行記録の登録</h3>
@@ -896,6 +913,29 @@
 
       <form id="expedition-form" onsubmit="handleSaveExpedition(event)" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
         <input type="hidden" id="form-edit-record-id" value="">
+
+        <!-- 新規登録時：通常山行 / 個人山行 切替ボタン -->
+        <div id="exp-mode-switch-box" class="flex items-center justify-between gap-2 flex-wrap bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+          <div class="grid grid-cols-2 gap-1 flex-1 min-w-[220px]" role="group" aria-label="登録種別切替">
+            <button type="button" id="exp-mode-btn-club" onclick="setExpeditionFormMode('club')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-twv-800 text-white shadow-sm flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+              <span>通常山行を登録</span>
+            </button>
+            <button type="button" id="exp-mode-btn-personal" onclick="setExpeditionFormMode('personal')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="user" class="w-3.5 h-3.5"></i>
+              <span>個人山行を登録</span>
+            </button>
+          </div>
+          <span id="exp-mode-file-hint" class="text-[10px] font-mono text-slate-500 px-1.5">保存先: 年度別GeoJSON</span>
+        </div>
+
+        <!-- 既存個人山行の編集時バナー -->
+        <div id="exp-edit-personal-banner" class="hidden bg-teal-50 border border-teal-200 text-teal-900 rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="user" class="w-4 h-4 text-teal-700 shrink-0"></i>
+          <span>個人山行の記録として保存されます（<code class="font-mono text-[11px]">data/personal_expeditions.geojson</code>）</span>
+        </div>
 
         <!-- GPXドラッグ＆ドロップエリア -->
         <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
@@ -988,11 +1028,19 @@
           </div>
         </div>
 
-        <!-- TWV計画書・報告書メタデータ -->
+        <!-- TWV計画書・報告書メタデータ（通常山行／個人山行で項目切替） -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div>
+          <div id="form-field-trip-id">
             <label for="form-trip-id" class="block text-xs font-bold text-slate-700 mb-1">山行ID <span class="text-red-500">*</span></label>
             <input type="text" id="form-trip-id" required oninput="updateTripIdDuplicateNotice()" onchange="updateTripIdDuplicateNotice()" placeholder="例: twv2026_47 / twv2026_ / twv2026" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-xs transition">
+          </div>
+          <div id="form-field-planner" class="hidden">
+            <label for="form-planner" class="block text-xs font-bold text-slate-700 mb-1">企画者 <span class="text-red-500">*</span></label>
+            <input type="text" id="form-planner" placeholder="例: 山田 太郎" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs transition">
+          </div>
+          <div id="form-field-grade" class="hidden">
+            <label for="form-grade-or-grad" class="block text-xs font-bold text-slate-700 mb-1">学年/卒年 <span class="text-red-500">*</span></label>
+            <input type="text" id="form-grade-or-grad" placeholder="例: 3年 / M1 / 2024年卒" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs transition">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">年度<span class="text-red-500">*</span></label>
@@ -1002,9 +1050,9 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">山行形態 <span class="text-red-500">*</span></label>
             <select id="form-category" onchange="parsedGpxState ? refreshGpxSimplification() : updateEditResplitNotice()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">合宿・企画種別 <span class="text-red-500">*</span></label>
-            <select id="form-camp-type" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
+          <div id="form-field-camp-type">
+            <label for="form-camp-type" class="block text-xs font-bold text-slate-700 mb-1">合宿・企画種別 <span class="text-red-500">*</span></label>
+            <select id="form-camp-type" required class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"></select>
           </div>
         </div>
 
@@ -1230,10 +1278,20 @@
           <div id="export-years-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
 
-        <!-- 目次・地点ピン -->
+        <!-- 個人山行・目次・地点ピン -->
         <div class="space-y-2 pt-1 border-t border-slate-200">
-          <div class="text-xs font-bold text-slate-700">目次ファイル・地点ピン</div>
+          <div class="text-xs font-bold text-slate-700">個人山行・目次ファイル・地点ピン</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button onclick="downloadPersonalExpeditionsGeoJSON()" class="sm:col-span-2 px-3.5 py-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl font-bold text-xs flex items-center justify-between gap-2 shadow-sm transition">
+              <span class="flex items-center gap-2 font-mono">
+                <i data-lucide="user" class="w-4 h-4 shrink-0"></i>
+                <span>personal_expeditions.geojson（個人山行）</span>
+              </span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span id="export-personal-count-tag" class="text-[10px] text-teal-100">0件</span>
+                <span id="export-personal-dirty-tag" class="hidden bg-amber-300 text-slate-950 text-[10px] px-1.5 rounded-full">要更新</span>
+              </span>
+            </button>
             <button onclick="downloadExpeditionsManifest()" class="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition">
               <i data-lucide="list-tree" class="w-4 h-4"></i>
               <span>expeditions_manifest.json</span>
@@ -1251,6 +1309,7 @@
           <div class="font-bold text-slate-800">GitHub 配置先対応表:</div>
           <ul class="list-disc list-inside space-y-0.5 text-slate-600 font-mono text-[11px]">
             <li>YYYY.geojson → data/expeditions/YYYY.geojson</li>
+            <li>personal_expeditions.geojson → data/personal_expeditions.geojson</li>
             <li>expeditions_manifest.json → data/expeditions_manifest.json</li>
             <li>field_notes.geojson → data/field_notes.geojson</li>
           </ul>
@@ -1272,11 +1331,15 @@
         </button>
       </div>
       <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
-        <p class="leading-relaxed">手元に保存してある年度別ファイル（<code class="font-mono bg-slate-100 px-1 rounded">2026.geojson</code> 等・複数選択可）、旧 <code class="font-mono bg-slate-100 px-1 rounded">expeditions.geojson</code>、または <code class="font-mono bg-slate-100 px-1 rounded">field_notes.geojson</code> を読み込み、現在の画面データに統合します。</p>
+        <p class="leading-relaxed">手元に保存してある年度別ファイル（<code class="font-mono bg-slate-100 px-1 rounded">2026.geojson</code> 等・複数選択可）、個人山行（<code class="font-mono bg-slate-100 px-1 rounded">personal_expeditions.geojson</code>）、または <code class="font-mono bg-slate-100 px-1 rounded">field_notes.geojson</code> を読み込み、現在の画面データに統合します。</p>
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">山行データ (YYYY.geojson / expeditions.geojson・複数選択可)</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">通常山行データ (YYYY.geojson / expeditions.geojson・複数選択可)</label>
             <input type="file" accept=".geojson,.json" multiple onchange="handleImportGeoJSON(event, 'expeditions')" class="w-full text-xs border border-slate-300 rounded-lg p-2 bg-slate-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-teal-800 mb-1">個人山行データ (personal_expeditions.geojson)</label>
+            <input type="file" accept=".geojson,.json" onchange="handleImportGeoJSON(event, 'personal')" class="w-full text-xs border border-teal-300 rounded-lg p-2 bg-teal-50/40">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">地点ピンデータ (field_notes.geojson)</label>
@@ -1388,7 +1451,7 @@
         "北アルプス後立山",
         "北アルプス立山",
         "北アルプス槍穂高周辺",
-        "乗鞍・御岳・中央アルプス・恵那",
+        "乗鞍・御嶽・中央アルプス・恵那",
         "八ヶ岳周辺",
         "南アルプス北部 (三伏峠以北)",
         "南アルプス南部 (三伏峠以南・笊ヶ岳)",
@@ -1407,7 +1470,7 @@
         {
           "area": "上越国境中部 (巻機〜清水峠・白毛門)",
           "minLat": 36.84,
-          "maxLat": 37.0,
+          "maxLat": 37,
           "minLng": 138.9,
           "maxLng": 139.06
         },
@@ -1489,7 +1552,7 @@
           "maxLng": 138.52
         },
         {
-          "area": "乗鞍・御岳・中央アルプス・恵那",
+          "area": "乗鞍・御嶽・中央アルプス・恵那",
           "minLat": 35.42,
           "maxLat": 36.18,
           "minLng": 137.35,
@@ -1532,10 +1595,10 @@
         },
         {
           "area": "小笠原諸島",
-          "minLat": 24.0,
-          "maxLat": 28.0,
+          "minLat": 24,
+          "maxLat": 28,
           "minLng": 140.5,
-          "maxLng": 143.0
+          "maxLng": 143
         },
         {
           "area": "伊豆諸島",
@@ -1646,12 +1709,12 @@
           "area": "四国",
           "minLat": 32.7,
           "maxLat": 34.45,
-          "minLng": 132.0,
+          "minLng": 132,
           "maxLng": 134.8
         },
         {
           "area": "南西諸島",
-          "minLat": 24.0,
+          "minLat": 24,
           "maxLat": 30.6,
           "minLng": 122.9,
           "maxLng": 131.5
@@ -1698,6 +1761,7 @@
         "岩トレ",
         "夏合宿",
         "秋企画",
+        "秋道",
         "秋藪",
         "冬道",
         "マルチ訓練",
@@ -1715,7 +1779,7 @@
         "プレツアー",
         "三月合宿",
         "残雪",
-        "個人山行"
+        "小屋祭企画"
       ],
       "campTypeCategories": {
         "新歓ハイク": [
@@ -1759,7 +1823,6 @@
         "三月合宿": [
           "冬"
         ],
-        "個人山行": [],
         "藪トレ": [
           "藪"
         ],
@@ -1804,8 +1867,17 @@
         ],
         "残雪": [
           "冬"
+        ],
+        "小屋祭企画": [
+          "道",
+          "藪",
+          "沢"
+        ],
+        "秋道": [
+          "道"
         ]
       },
+      "hiddenCampTypes": [],
       "pinTypes": [
         {
           "name": "水場",
@@ -2067,6 +2139,7 @@
     };
 
     let expeditions = [];
+    let personalExpeditions = [];
     let fieldNotes = [];
     let peaksDatabase = [];
     let expeditionsManifest = null;
@@ -2076,6 +2149,9 @@
     let dirtyYears = new Set();
     let pendingManifestTimestamps = new Map();
     let manifestDirty = false;
+    let personalExpeditionsDirty = false;
+    let personalLoadError = null;
+    let personalFileMissing = false;
     let fieldNotesDirty = false;
     let fieldNotesLoadError = null;
     let fieldNotesFileMissing = false;
@@ -2094,7 +2170,10 @@
     let filterYmStart = '';
     let filterYmEnd = '';
     let filtersInitialized = false;
+    let includePersonalExpeditions = false;
     let showOtherCampTypes = false;
+    let showHiddenCampTypes = false;
+    let expeditionFormMode = 'club';
     let isActionToolbarOpen = false;
     let isSearchPanelCollapsed = false;
     let isOlderYearsExpanded = false;
@@ -2173,10 +2252,25 @@
     const gsiPeaksLayerGroup = L.layerGroup().addTo(map);
     const previewLayerGroup = L.layerGroup().addTo(map);
 
-    // レコード参照・ルートセグメント共通ヘルパー
+    // レコード参照・個人山行判定・ルートセグメント共通ヘルパー
+    function isPersonalRecord(exp) {
+      if (!exp) return false;
+      return exp.is_personal === true || exp.camp_type === '個人山行';
+    }
+
     function getExpeditionByRecordId(recordId) {
       if (!recordId) return null;
-      return expeditions.find(e => e.record_id === recordId) || null;
+      return expeditions.find(e => e.record_id === recordId)
+        || personalExpeditions.find(e => e.record_id === recordId)
+        || null;
+    }
+
+    function formatPersonalPlannerMeta(exp) {
+      if (!exp) return '';
+      const planner = String(exp.planner || '').trim();
+      const grade = String(exp.grade_or_grad || '').trim();
+      if (planner && grade) return `${planner}（${grade}）`;
+      return planner || grade;
     }
 
     function generateUniqueRecordId(tripId = 'twv') {
@@ -2481,13 +2575,19 @@
         ? raw.areaBounds
         : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.areaBounds));
 
-      const normCampTypes = (Array.isArray(raw.campTypes) && raw.campTypes.length > 0)
-        ? Array.from(new Set(raw.campTypes.map(ct => String(ct || '').trim()).filter(Boolean)))
+      const rawCampTypes = (Array.isArray(raw.campTypes) && raw.campTypes.length > 0)
+        ? Array.from(new Set(raw.campTypes.map(ct => String(ct || '').trim()).filter(ct => ct && ct !== '個人山行')))
         : [...DEFAULT_MASTER_CONFIG.campTypes];
+      const normCampTypes = rawCampTypes.length > 0 ? rawCampTypes : [...DEFAULT_MASTER_CONFIG.campTypes];
 
       const normCampTypeCategories = (raw.campTypeCategories && typeof raw.campTypeCategories === 'object' && Object.keys(raw.campTypeCategories).length > 0)
-        ? raw.campTypeCategories
+        ? { ...raw.campTypeCategories }
         : JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG.campTypeCategories));
+      delete normCampTypeCategories['個人山行'];
+
+      const normHiddenCampTypes = Array.isArray(raw.hiddenCampTypes)
+        ? Array.from(new Set(raw.hiddenCampTypes.map(ct => String(ct || '').trim()).filter(ct => ct && normCampTypes.includes(ct))))
+        : [];
 
       const normPinTypes = (Array.isArray(raw.pinTypes) && raw.pinTypes.length > 0)
         ? raw.pinTypes.map(p => ({
@@ -2504,6 +2604,7 @@
         categories: normCategories,
         campTypes: normCampTypes,
         campTypeCategories: normCampTypeCategories,
+        hiddenCampTypes: normHiddenCampTypes,
         pinTypes: normPinTypes
       };
     }
@@ -2514,17 +2615,21 @@
       return Array.isArray(list) ? list : [];
     }
 
+    function isCampTypeHidden(campTypeName) {
+      return Array.isArray(masterConfig.hiddenCampTypes) && masterConfig.hiddenCampTypes.includes(campTypeName);
+    }
+
     // GeoJSON内の未登録マスター項目を自動でマスターへ取り込む（autoSelectNew=true時は選択状態にも追加）
     function syncMasterFromLoadedData(autoSelectNew = false) {
       peaksDatabase.forEach(p => {
         if (p.area && !masterConfig.areas.includes(p.area)) masterConfig.areas.push(p.area);
       });
-      expeditions.forEach(e => {
+      [...expeditions, ...personalExpeditions].forEach(e => {
         const area = String(e.area || '').trim();
         const campType = String(e.camp_type || '').trim();
         const cat = String(e.category || '').trim();
         if (area && !masterConfig.areas.includes(area)) masterConfig.areas.push(area);
-        if (campType && !masterConfig.campTypes.includes(campType)) {
+        if (!isPersonalRecord(e) && campType && campType !== '個人山行' && !masterConfig.campTypes.includes(campType)) {
           masterConfig.campTypes.push(campType);
           if (autoSelectNew) selectedCampTypes.add(campType);
         }
@@ -2581,7 +2686,13 @@
       const formCampSel = document.getElementById('form-camp-type');
       if (formCampSel) {
         const prev = formCampSel.value;
-        formCampSel.innerHTML = masterConfig.campTypes.map(ct => `<option value="${escapeHtml(ct)}">${escapeHtml(ct)}</option>`).join('');
+        const activeCts = masterConfig.campTypes.filter(ct => !isCampTypeHidden(ct));
+        const hiddenCts = masterConfig.campTypes.filter(ct => isCampTypeHidden(ct));
+        let optsHtml = activeCts.map(ct => `<option value="${escapeHtml(ct)}">${escapeHtml(ct)}</option>`).join('');
+        if (hiddenCts.length > 0) {
+          optsHtml += `<optgroup label="過去の企画種別（デフォルト非表示）">${hiddenCts.map(ct => `<option value="${escapeHtml(ct)}">${escapeHtml(ct)}</option>`).join('')}</optgroup>`;
+        }
+        formCampSel.innerHTML = optsHtml;
         if (masterConfig.campTypes.includes(prev)) formCampSel.value = prev;
       }
 
@@ -2872,6 +2983,7 @@
       document.getElementById('admin-list-camptypes').innerHTML = masterConfig.campTypes.map((ct, idx) => {
         const linkedCats = getCampTypePriorityCategories(ct);
         const isCommon = linkedCats.length === 0;
+        const isHidden = isCampTypeHidden(ct);
         const catPillsHtml = masterConfig.categories.map(cat => {
           const active = linkedCats.includes(cat.name);
           const hex = safeHex(cat.hex);
@@ -2889,13 +3001,23 @@
           `;
         }).join('');
         return `
-          <div class="px-3.5 py-2 bg-white hover:bg-slate-50 text-xs space-y-1.5">
+          <div class="px-3.5 py-2 ${isHidden ? 'bg-amber-50/40' : 'bg-white'} hover:bg-slate-50 text-xs space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-bold text-slate-800 truncate">${escapeHtml(ct)}</span>
+                <span class="font-bold ${isHidden ? 'text-slate-500' : 'text-slate-800'} truncate">${escapeHtml(ct)}</span>
                 ${isCommon ? `<span class="text-[10px] bg-slate-100 text-slate-500 border border-slate-200 px-1.5 py-0.5 rounded font-medium shrink-0">共通</span>` : ''}
+                ${isHidden ? `<span class="text-[10px] bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-semibold shrink-0">さらにみる</span>` : ''}
               </div>
               <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="toggleCampTypeHidden('${escapeJsAttr(ct)}')"
+                  class="px-1.5 py-0.5 text-[10px] font-semibold border rounded transition ${
+                    isHidden
+                      ? 'bg-amber-100 border-amber-300 text-amber-900 hover:bg-amber-200'
+                      : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'
+                  }"
+                  title="検索欄でのデフォルト表示 / 非表示（さらにみる）を切替">
+                  ${isHidden ? 'デフォルト非表示' : '常時表示'}
+                </button>
                 <button type="button" onclick="moveMasterItem('campTypes', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" title="上へ">▲</button>
                 <button type="button" onclick="moveMasterItem('campTypes', ${idx}, 1)" ${idx === masterConfig.campTypes.length - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" title="下へ">▼</button>
                 <button type="button" onclick="deleteMasterItem('campTypes', ${idx})" class="p-1 text-red-500 hover:bg-red-50 rounded ml-1" title="削除">
@@ -2978,8 +3100,13 @@
     function adminAddCampType(e) {
       e.preventDefault();
       const input = document.getElementById('admin-new-camptype');
+      const hiddenCb = document.getElementById('admin-new-camptype-hidden');
       const val = input.value.trim();
       if (!val) return;
+      if (val === '個人山行') {
+        showToast('個人山行は専用の登録画面・チェックボックスで管理されるため企画種別には追加できません');
+        return;
+      }
       if (masterConfig.campTypes.includes(val)) {
         showToast('同じ名前の合宿・企画種別が既に登録されています');
         return;
@@ -2988,7 +3115,12 @@
       if (!masterConfig.campTypeCategories) masterConfig.campTypeCategories = {};
       masterConfig.campTypeCategories[val] = checkedCats;
       masterConfig.campTypes.push(val);
+      if (!Array.isArray(masterConfig.hiddenCampTypes)) masterConfig.hiddenCampTypes = [];
+      if (hiddenCb?.checked && !masterConfig.hiddenCampTypes.includes(val)) {
+        masterConfig.hiddenCampTypes.push(val);
+      }
       input.value = '';
+      if (hiddenCb) hiddenCb.checked = false;
       persistAndSyncMasterConfig();
       showToast(`企画種別「${val}」を追加しました`);
     }
@@ -3002,6 +3134,17 @@
       if (idx !== -1) current.splice(idx, 1);
       else current.push(catName);
       masterConfig.campTypeCategories[campTypeName] = current;
+      persistAndSyncMasterConfig();
+    }
+
+    function toggleCampTypeHidden(campTypeName) {
+      if (!Array.isArray(masterConfig.hiddenCampTypes)) masterConfig.hiddenCampTypes = [];
+      const idx = masterConfig.hiddenCampTypes.indexOf(campTypeName);
+      if (idx !== -1) {
+        masterConfig.hiddenCampTypes.splice(idx, 1);
+      } else {
+        masterConfig.hiddenCampTypes.push(campTypeName);
+      }
       persistAndSyncMasterConfig();
     }
 
@@ -3064,8 +3207,11 @@
       }
       const removed = arr[index];
       arr.splice(index, 1);
-      if (key === 'campTypes' && masterConfig.campTypeCategories && removed) {
-        delete masterConfig.campTypeCategories[removed];
+      if (key === 'campTypes' && removed) {
+        if (masterConfig.campTypeCategories) delete masterConfig.campTypeCategories[removed];
+        if (Array.isArray(masterConfig.hiddenCampTypes)) {
+          masterConfig.hiddenCampTypes = masterConfig.hiddenCampTypes.filter(ct => ct !== removed);
+        }
       }
       persistAndSyncMasterConfig();
       showToast('マスター項目を削除しました');
@@ -3135,7 +3281,7 @@
     // =========================================================================
     // 7. 外部GeoJSON読込（年度別分割 data/expeditions/YYYY.geojson ＋ マニフェスト）
     // =========================================================================
-    function getAllKnownYears() {
+    function getClubKnownYears() {
       const yearSet = new Set(expeditions.map(e => Number(e.fiscal_year)).filter(Boolean));
       if (expeditionsManifest && Array.isArray(expeditionsManifest.years)) {
         expeditionsManifest.years.forEach(item => {
@@ -3146,6 +3292,16 @@
       return Array.from(yearSet).sort((a, b) => b - a);
     }
 
+    function getAllKnownYears() {
+      const yearSet = new Set(getClubKnownYears());
+      if (includePersonalExpeditions) {
+        personalExpeditions.forEach(e => {
+          if (e && e.fiscal_year) yearSet.add(Number(e.fiscal_year));
+        });
+      }
+      return Array.from(yearSet).sort((a, b) => b - a);
+    }
+
     function getManifestYearEntry(year) {
       if (!expeditionsManifest || !Array.isArray(expeditionsManifest.years)) return null;
       return expeditionsManifest.years.find(item => Number(item.year) === Number(year)) || null;
@@ -3153,7 +3309,7 @@
 
     function updateDirtyExportBadge() {
       const needsManifest = manifestDirty || dirtyYears.size > 0 || pendingManifestTimestamps.size > 0;
-      const dirtyCount = dirtyYears.size + (needsManifest ? 1 : 0) + (fieldNotesDirty ? 1 : 0);
+      const dirtyCount = dirtyYears.size + (needsManifest ? 1 : 0) + (personalExpeditionsDirty ? 1 : 0) + (fieldNotesDirty ? 1 : 0);
       ['dirty-export-badge', 'header-dirty-badge'].forEach(id => {
         const badge = document.getElementById(id);
         if (!badge) return;
@@ -3169,7 +3325,8 @@
     function updateDataSourceBadge() {
       const badge = document.getElementById('data-source-badge');
       if (!badge) return;
-      const knownYears = getAllKnownYears();
+      const knownYears = getClubKnownYears();
+      const personalSuffix = personalExpeditions.length > 0 ? ` / 個人${personalExpeditions.length}件` : '';
       if (expeditionsManifest) {
         const totalKnownCount = knownYears.reduce((sum, y) => {
           if (loadedYears.has(y)) {
@@ -3178,9 +3335,9 @@
           const entry = getManifestYearEntry(y);
           return sum + (entry ? Number(entry.count || 0) : 0);
         }, 0);
-        badge.textContent = `年度別 (${loadedYears.size}/${knownYears.length}年度・読込${expeditions.length}/${Math.max(totalKnownCount, expeditions.length)}件)`;
-      } else if (expeditions.length > 0) {
-        badge.textContent = `単一GeoJSON (${expeditions.length}件・年度分割出力可)`;
+        badge.textContent = `年度別 (${loadedYears.size}/${knownYears.length}年度・読込${expeditions.length}/${Math.max(totalKnownCount, expeditions.length)}件${personalSuffix})`;
+      } else if (expeditions.length > 0 || personalExpeditions.length > 0) {
+        badge.textContent = `読込済 (通常${expeditions.length}件${personalSuffix})`;
       } else {
         badge.textContent = 'データ未読込';
       }
@@ -3241,10 +3398,13 @@
       let loadedAny = false;
       fieldNotesLoadError = null;
       fieldNotesFileMissing = false;
+      personalLoadError = null;
+      personalFileMissing = false;
 
-      const [manifestOutcome, noteOutcome] = await Promise.allSettled([
+      const [manifestOutcome, noteOutcome, personalOutcome] = await Promise.allSettled([
         fetch('./data/expeditions_manifest.json', { cache: 'no-store' }),
-        fetch('./data/field_notes.geojson', { cache: 'no-store' })
+        fetch('./data/field_notes.geojson', { cache: 'no-store' }),
+        fetch('./data/personal_expeditions.geojson', { cache: 'no-store' })
       ]);
 
       // 1. 地点ピンデータ（独立して取得・解析し、失敗時は警告を残す）
@@ -3269,6 +3429,30 @@
         console.warn('data/field_notes.geojson の読み込みに失敗しました:', noteOutcome.reason);
         fieldNotes = [];
         fieldNotesLoadError = 'data/field_notes.geojson の読み込みに失敗しました（通信状況またはローカル環境を確認してください）';
+      }
+
+      // 1b. 個人山行データ（data/personal_expeditions.geojson）
+      if (personalOutcome.status === 'fulfilled') {
+        const persRes = personalOutcome.value;
+        if (persRes.ok) {
+          try {
+            personalExpeditions = parseExpeditionsFromGeoJSON(await persRes.json(), { forcePersonal: true });
+          } catch (persParseErr) {
+            console.error('data/personal_expeditions.geojson の解析に失敗しました:', persParseErr);
+            personalExpeditions = [];
+            personalLoadError = 'data/personal_expeditions.geojson のJSON解析に失敗しました（このまま出力すると既存の個人山行が失われる恐れがあります）';
+          }
+        } else if (persRes.status === 404) {
+          personalExpeditions = [];
+          personalFileMissing = true;
+        } else {
+          personalExpeditions = [];
+          personalLoadError = `data/personal_expeditions.geojson の取得に失敗しました (HTTP ${persRes.status})。このまま出力すると既存の個人山行が上書き消失する恐れがあります`;
+        }
+      } else {
+        console.warn('data/personal_expeditions.geojson の読み込みに失敗しました:', personalOutcome.reason);
+        personalExpeditions = [];
+        personalLoadError = 'data/personal_expeditions.geojson の読み込みに失敗しました（通信状況またはローカル環境を確認してください）';
       }
 
       // 2. 山行マニフェスト（および後方互換の単一ファイル）
@@ -3325,6 +3509,8 @@
         showToast('data/expeditions_manifest.json が読み込めませんでした。HTTPサーバー上または「GeoJSON読込」から開いてください');
       } else if (fieldNotesLoadError) {
         showToast(fieldNotesLoadError);
+      } else if (personalLoadError) {
+        showToast(personalLoadError);
       }
 
       syncMasterFromLoadedData(true);
@@ -3344,11 +3530,13 @@
       return Number.isFinite(num) ? num : null;
     }
 
-    function parseExpeditionsFromGeoJSON(geojson) {
+    function parseExpeditionsFromGeoJSON(geojson, options = {}) {
       if (!geojson || !Array.isArray(geojson.features)) return [];
+      const { forcePersonal = false } = options;
       const usedIds = new Set();
       return geojson.features.map((f, idx) => {
         const p = f.properties || {};
+        const isPersonal = Boolean(forcePersonal || p.is_personal === true || p.is_personal === 'true');
         const rawJump = parseOptionalNumber(p.jump_split_km);
         const jumpSplitKm = (rawJump !== null && rawJump >= 0) ? rawJump : DEFAULT_JUMP_SPLIT_KM;
 
@@ -3390,11 +3578,11 @@
         const firstPt = routeSegments[0]?.[0] || [lat, lng];
         const lastSeg = routeSegments[routeSegments.length - 1];
         const lastPt = lastSeg?.[lastSeg.length - 1] || [lat, lng];
-        const tripId = String(p.trip_id ?? '').trim();
+        const tripId = isPersonal ? '' : String(p.trip_id ?? '').trim();
         let recordId = p.record_id ? String(p.record_id) : '';
         if (!recordId) {
-          const fp = `${tripId || 'notrip'}_${p.start_date || ''}_${Number(firstPt[0]).toFixed(4)}_${Number(firstPt[1]).toFixed(4)}_${Number(lastPt[0]).toFixed(4)}_${Number(lastPt[1]).toFixed(4)}`;
-          recordId = 'rec_' + fp.replace(/[^a-zA-Z0-9_-]/g, '_');
+          const fp = `${isPersonal ? 'personal' : (tripId || 'notrip')}_${p.start_date || ''}_${Number(firstPt[0]).toFixed(4)}_${Number(firstPt[1]).toFixed(4)}_${Number(lastPt[0]).toFixed(4)}_${Number(lastPt[1]).toFixed(4)}`;
+          recordId = (isPersonal ? 'pers_' : 'rec_') + fp.replace(/[^a-zA-Z0-9_-]/g, '_');
         }
         if (usedIds.has(recordId)) {
           let suffix = 2;
@@ -3415,10 +3603,13 @@
 
         return {
           record_id: recordId,
+          is_personal: isPersonal,
           trip_id: tripId,
           fiscal_year: fiscalYear,
           category: String(p.category || '道').trim() || '道',
-          camp_type: String(p.camp_type || '個人山行').trim() || '個人山行',
+          camp_type: isPersonal ? '' : String(p.camp_type || '').trim(),
+          planner: isPersonal ? String(p.planner || '').trim() : '',
+          grade_or_grad: isPersonal ? String(p.grade_or_grad || '').trim() : '',
           title: String(p.title || '無題の山行').trim() || '無題の山行',
           area: String(p.area || 'その他の地域').trim() || 'その他の地域',
           start_date: p.start_date || '',
@@ -3610,12 +3801,20 @@
       const campContainer = document.getElementById('camptype-filter-chips');
       const otherContainer = document.getElementById('camptype-other-chips');
       const toggleOtherBtn = document.getElementById('toggle-other-camptypes-btn');
+      const hiddenWrapper = document.getElementById('camptype-hidden-wrapper');
+      const hiddenContainer = document.getElementById('camptype-hidden-chips');
+      const toggleHiddenBtn = document.getElementById('toggle-hidden-camptypes-btn');
 
       const prioritizedCampTypes = [];
       const otherCampTypes = [];
+      const hiddenCampTypesList = [];
       masterConfig.campTypes.forEach(ct => {
         const linkedCats = getCampTypePriorityCategories(ct);
         const isCommon = linkedCats.length === 0;
+        if (isCampTypeHidden(ct)) {
+          hiddenCampTypesList.push({ name: ct, linkedCats, isCommon });
+          return;
+        }
         const matchesSelected = linkedCats.some(cat => selectedCategories.has(cat));
         if (isCommon || matchesSelected) {
           prioritizedCampTypes.push({ name: ct, linkedCats, isCommon });
@@ -3687,6 +3886,21 @@
         otherContainer.innerHTML = '';
       }
 
+      if (hiddenWrapper && hiddenContainer && toggleHiddenBtn) {
+        if (hiddenCampTypesList.length > 0) {
+          hiddenWrapper.classList.remove('hidden');
+          toggleHiddenBtn.textContent = showHiddenCampTypes
+            ? `さらにみるを閉じる（過去の企画種別 ${hiddenCampTypesList.length}件）`
+            : `さらにみる（過去の企画種別 +${hiddenCampTypesList.length}）`;
+          hiddenContainer.innerHTML = hiddenCampTypesList.map(item => renderCampChip(item, true)).join('');
+          hiddenContainer.classList.toggle('hidden', !showHiddenCampTypes);
+        } else {
+          hiddenWrapper.classList.add('hidden');
+          hiddenContainer.classList.add('hidden');
+          hiddenContainer.innerHTML = '';
+        }
+      }
+
       // 企画種別の折りたたみ状態＆サマリー更新
       const campBody = document.getElementById('camptype-section-body');
       const campChev = document.getElementById('camptype-section-chevron');
@@ -3712,9 +3926,25 @@
         }
       }
 
+      const personalCb = document.getElementById('filter-include-personal');
+      if (personalCb) personalCb.checked = includePersonalExpeditions;
+      const personalCountBadge = document.getElementById('personal-count-badge');
+      if (personalCountBadge) {
+        const visiblePersonalCount = personalExpeditions.filter(e => !isPublicPreview || e.is_public).length
+          + expeditions.filter(e => isPersonalRecord(e) && (!isPublicPreview || e.is_public)).length;
+        personalCountBadge.textContent = `${visiblePersonalCount}件`;
+        personalCountBadge.className = includePersonalExpeditions
+          ? 'text-[10px] font-mono font-bold px-1.5 py-[1px] rounded bg-teal-100 text-teal-800'
+          : 'text-[10px] font-mono text-slate-400';
+      }
+
       const areaSelect = document.getElementById('filter-area');
       const prevArea = areaSelect.value;
-      const areas = Array.from(new Set([...masterConfig.areas, ...expeditions.map(e => e.area).filter(Boolean)]));
+      const areas = Array.from(new Set([
+        ...masterConfig.areas,
+        ...expeditions.map(e => e.area).filter(Boolean),
+        ...personalExpeditions.map(e => e.area).filter(Boolean)
+      ]));
       areaSelect.innerHTML = `<option value="all">すべての地域</option>` +
         areas.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
       if (areas.includes(prevArea)) areaSelect.value = prevArea;
@@ -3904,6 +4134,9 @@
 
           if (selectedCategories.size < masterConfig.categories.length) {
             parts.push(`形態:${Array.from(selectedCategories).join('・') || 'なし'}`);
+          }
+          if (includePersonalExpeditions) {
+            parts.push('個人山行含む');
           }
 
           summaryEl.textContent = `適用中: ${parts.join(' / ')}`;
@@ -4232,6 +4465,28 @@
       rebuildFilterControls();
     }
 
+    function toggleHiddenCampTypes() {
+      showHiddenCampTypes = !showHiddenCampTypes;
+      rebuildFilterControls();
+    }
+
+    function toggleIncludePersonal(checked) {
+      includePersonalExpeditions = Boolean(checked);
+      if (includePersonalExpeditions) {
+        // 個人山行が選択済み年度外にある場合もすぐ見えるよう、直近年度以外でも個人山行の年度を確認しやすくする
+        personalExpeditions.forEach(e => {
+          if (e && e.fiscal_year) {
+            const latestDefault = getClubKnownYears().slice(0, DEFAULT_INITIAL_YEAR_COUNT);
+            if (latestDefault.includes(Number(e.fiscal_year))) {
+              selectedYears.add(Number(e.fiscal_year));
+            }
+          }
+        });
+      }
+      rebuildFilterControls();
+      applyFilters();
+    }
+
     function clearKeyword() {
       document.getElementById('filter-keyword').value = '';
       selectedPeak = null;
@@ -4247,6 +4502,10 @@
       hidePeakSuggestions();
       document.getElementById('filter-area').value = 'all';
       document.getElementById('filter-pin-type').value = 'all';
+      includePersonalExpeditions = false;
+      showHiddenCampTypes = false;
+      const personalCbReset = document.getElementById('filter-include-personal');
+      if (personalCbReset) personalCbReset.checked = false;
       selectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
       lastAppliedYmControls = {
         startDecade: '', startYear: '', startMonth: '',
@@ -4443,14 +4702,22 @@
           })
         : [];
 
-      const filteredExp = expeditions.filter(exp => {
+      const candidateExpeditions = includePersonalExpeditions
+        ? [...expeditions, ...personalExpeditions]
+        : expeditions;
+
+      const filteredExp = candidateExpeditions.filter(exp => {
+        const isPers = isPersonalRecord(exp);
+        if (isPers && !includePersonalExpeditions) return false;
         if (isPublicPreview && !exp.is_public) return false;
         if (!selectedYears.has(Number(exp.fiscal_year))) return false;
         if (!expeditionMatchesMonths(exp, selectedMonths)) return false;
         if (!expeditionMatchesYearMonthRange(exp, filterYmStart, filterYmEnd)) return false;
         if (!selectedCategories.has(exp.category)) return false;
-        const expCampType = exp.camp_type || '個人山行';
-        if (!selectedCampTypes.has(expCampType)) return false;
+        if (!isPers) {
+          const expCampType = exp.camp_type || '';
+          if (expCampType && !selectedCampTypes.has(expCampType)) return false;
+        }
         if (area !== 'all' && exp.area !== area) return false;
 
         if (selectedPeak) {
@@ -4465,7 +4732,9 @@
             exp.title,
             exp.area,
             exp.category,
-            expCampType,
+            isPers ? '個人山行' : (exp.camp_type || ''),
+            exp.planner || '',
+            exp.grade_or_grad || '',
             relatedNotesText
           ].join(' ').toLowerCase();
           const hitByText = haystack.includes(kw);
@@ -4556,7 +4825,9 @@
       const segs = getExpeditionSegments(exp);
       const hasRoute = segs.length > 0;
       const dateRangeText = formatTripDateRange(exp.start_date, exp.end_date);
-      const campTypeLabel = exp.camp_type || '個人山行';
+      const isPers = isPersonalRecord(exp);
+      const campTypeLabel = isPers ? '個人山行' : (exp.camp_type || '通常山行');
+      const plannerMeta = isPers ? formatPersonalPlannerMeta(exp) : '';
       const safeRecId = escapeJsAttr(exp.record_id);
       const activeExp = getExpeditionByRecordId(currentDetailRecordId);
       const isActive = exp.record_id === currentDetailRecordId;
@@ -4570,11 +4841,13 @@
 
       const groupTheme = groupMeta ? groupMeta.theme : null;
       const isInMultiGroup = Boolean(groupMeta && groupMeta.totalInAll > 1);
-      const tripIdBadgeHtml = exp.trip_id
-        ? (groupTheme && isInMultiGroup
-            ? `<span class="text-[10px] font-mono font-bold px-1 py-0 rounded border shrink-0" style="background:${groupTheme.badgeBg};border-color:${groupTheme.border};color:${groupTheme.text};">${escapeHtml(exp.trip_id)}</span>`
-            : `<span class="text-[10px] font-mono font-bold px-1 py-0 rounded bg-slate-100 text-slate-700 border border-slate-200 shrink-0">${escapeHtml(exp.trip_id)}</span>`)
-        : '';
+      const tripIdBadgeHtml = isPers
+        ? `<span class="text-[10px] font-bold px-1 py-0 rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">個人</span>`
+        : (exp.trip_id
+            ? (groupTheme && isInMultiGroup
+                ? `<span class="text-[10px] font-mono font-bold px-1 py-0 rounded border shrink-0" style="background:${groupTheme.badgeBg};border-color:${groupTheme.border};color:${groupTheme.text};">${escapeHtml(exp.trip_id)}</span>`
+                : `<span class="text-[10px] font-mono font-bold px-1 py-0 rounded bg-slate-100 text-slate-700 border border-slate-200 shrink-0">${escapeHtml(exp.trip_id)}</span>`)
+            : '');
 
       const seqBadgeHtml = (groupMeta && groupMeta.totalInAll > 1)
         ? (groupMeta.isGroupedContainer
@@ -4608,8 +4881,9 @@
             </div>
           </div>
 
-          <h3 class="mt-0.5 font-bold text-xs text-slate-800 group-hover:text-twv-700 transition truncate leading-snug" title="${escapeHtml(campTypeLabel)} | ${escapeHtml(exp.title)}">
-            <span>${escapeHtml(campTypeLabel)}</span><span class="mx-1 text-slate-300 font-normal">|</span><span>${escapeHtml(exp.title)}</span>
+          <h3 class="mt-0.5 font-bold text-xs text-slate-800 group-hover:text-twv-700 transition truncate leading-snug flex items-center gap-1" title="${escapeHtml(campTypeLabel)} | ${escapeHtml(exp.title)}${plannerMeta ? ` (${escapeHtml(plannerMeta)})` : ''}">
+            <span class="truncate"><span>${escapeHtml(campTypeLabel)}</span><span class="mx-1 text-slate-300 font-normal">|</span><span>${escapeHtml(exp.title)}</span></span>
+            ${plannerMeta ? `<span class="text-[10px] font-medium text-teal-800 bg-teal-50 border border-teal-200/80 px-1 py-0 rounded shrink-0">👤${escapeHtml(plannerMeta)}</span>` : ''}
           </h3>
 
           <div class="mt-0.5 flex items-center justify-between gap-1.5 text-[10px] leading-tight text-slate-500">
@@ -4804,7 +5078,8 @@
 
         segs.forEach((segPts, segIdx) => {
           const segLabel = segs.length > 1 ? ` / 区間${segIdx + 1}/${segs.length}` : '';
-          const tipIdPrefix = exp.trip_id ? `[${escapeHtml(exp.trip_id)}] ` : '';
+          const isPers = isPersonalRecord(exp);
+          const tipIdPrefix = isPers ? '[個人山行] ' : (exp.trip_id ? `[${escapeHtml(exp.trip_id)}] ` : '');
           const tipHtml = `${tipIdPrefix}${escapeHtml(exp.title)}（${escapeHtml(exp.start_date)}${distLabel}${segLabel}）`;
           const line = L.polyline(segPts, {
             color: hex,
@@ -5108,7 +5383,7 @@
       }
       const hex = getCategoryHex(activeExp.category);
       document.getElementById('map-focus-dot').style.background = hex;
-      const focusIdPrefix = activeExp.trip_id ? `[${activeExp.trip_id}] ` : '';
+      const focusIdPrefix = isPersonalRecord(activeExp) ? '[個人山行] ' : (activeExp.trip_id ? `[${activeExp.trip_id}] ` : '');
       if (isolationMode === 'group') {
         const count = getEffectiveRelatedRecordIds().size;
         document.getElementById('map-focus-label').textContent = `${focusIdPrefix}関連${count}件のみ表示中（選択: ${activeExp.title}）`;
@@ -5332,12 +5607,19 @@
             const segBadgeHtml = isSegPin
               ? ` <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;">区間 ${segNum}/${pt.segTotal}${pt.segDistKm ? `・約${pt.segDistKm}km` : ''}</span>`
               : '';
+            const isPers = isPersonalRecord(exp);
+            const plannerMeta = isPers ? formatPersonalPlannerMeta(exp) : '';
             const distPart = exp.distance_km ? ` / 計${exp.distance_km}km` : '';
-            const markerIdSpan = exp.trip_id ? `<span style="font-family:monospace;font-weight:700;color:#334155;">[${escapeHtml(exp.trip_id)}]</span> ` : '';
+            const markerIdSpan = isPers
+              ? `<span style="font-weight:700;color:#0f766e;">[個人山行]</span> `
+              : (exp.trip_id ? `<span style="font-family:monospace;font-weight:700;color:#334155;">[${escapeHtml(exp.trip_id)}]</span> ` : '');
+            const typePart = isPers
+              ? (plannerMeta ? `👤${escapeHtml(plannerMeta)}` : '個人山行')
+              : escapeHtml(exp.camp_type || '通常山行');
             marker.bindTooltip(
               `<div style="font-size:11px;line-height:1.4;">
                 ${markerIdSpan}<strong>${escapeHtml(exp.title)}</strong>${segBadgeHtml}<br>
-                <span style="color:#64748b;">${escapeHtml(exp.start_date)}${exp.end_date && exp.end_date !== exp.start_date ? `〜${escapeHtml(exp.end_date.slice(5))}` : ''}${distPart} / ${escapeHtml(exp.area)} / ${escapeHtml(exp.camp_type || '個人山行')} / ${escapeHtml(exp.category)}</span>
+                <span style="color:#64748b;">${escapeHtml(exp.start_date)}${exp.end_date && exp.end_date !== exp.start_date ? `〜${escapeHtml(exp.end_date.slice(5))}` : ''}${distPart} / ${escapeHtml(exp.area)} / ${typePart} / ${escapeHtml(exp.category)}</span>
               </div>`,
               { direction: 'top', offset: [0, -32] }
             );
@@ -5462,7 +5744,7 @@
       }
 
       // areaBounds 未定義の地域（海外・その他の地域・管理者追加地域など）は該当山行・ピーク座標から算出
-      expeditions.forEach(exp => {
+      [...expeditions, ...personalExpeditions].forEach(exp => {
         if (exp.area !== areaName) return;
         const pts = getAllRoutePoints(exp);
         if (pts.length > 0) pts.forEach(pt => bounds.extend(pt));
@@ -5637,13 +5919,17 @@
         toggleTab.style.borderColor = theme.base;
       }
 
+      const isPers = isPersonalRecord(exp);
+      const plannerMeta = isPers ? formatPersonalPlannerMeta(exp) : '';
       document.getElementById('detail-badges').innerHTML = `
-        ${exp.trip_id ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/25 text-white border border-white/25">${escapeHtml(exp.trip_id)}</span>` : ''}
+        ${isPers
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-400/25 text-teal-100 border border-teal-200/60">個人山行</span>`
+          : (exp.trip_id ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/25 text-white border border-white/25">${escapeHtml(exp.trip_id)}</span>` : '')}
         <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-white text-slate-900 inline-flex items-center gap-1 shadow-sm">
           <span class="w-2 h-2 rounded-full shrink-0" style="background:${theme.base};"></span>
           <span>${escapeHtml(exp.category)}</span>
         </span>
-        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded" style="background:${theme.tintBg};color:${theme.tintText};">${escapeHtml(exp.camp_type || '個人山行')}</span>
+        ${!isPers && exp.camp_type ? `<span class="text-[11px] font-bold px-1.5 py-0.5 rounded" style="background:${theme.tintBg};color:${theme.tintText};">${escapeHtml(exp.camp_type)}</span>` : ''}
         ${!exp.is_public ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/60">部内限定</span>` : ''}
         ${segs.length > 1 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/15 text-white border border-white/35">${segs.length}区間</span>` : ''}
       `;
@@ -5653,6 +5939,7 @@
         <span>📅 ${escapeHtml(formatTripDateRange(exp.start_date, exp.end_date))}</span>
         <span class="opacity-60">/</span>
         <span>⛰️ ${escapeHtml(exp.area)}</span>
+        ${plannerMeta ? `<span class="opacity-60">/</span><span>👤 ${escapeHtml(plannerMeta)}</span>` : ''}
       `;
 
       const canEdit = !isPublicPreview;
@@ -6043,11 +6330,13 @@ function detectAreaFromCoords(lat, lng) {
           const startIso = new Date(firstMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
           document.getElementById('form-start-date').value = startIso;
           document.getElementById('form-fiscal-year').value = computeFiscalYear(startIso);
-          const tripInput = document.getElementById('form-trip-id');
-          const curTripVal = tripInput.value.trim();
-          if (/^twv\d{4}_?$/i.test(curTripVal)) {
-            tripInput.value = `twv${computeFiscalYear(startIso)}${curTripVal.endsWith('_') ? '_' : ''}`;
-            updateTripIdDuplicateNotice();
+          if (expeditionFormMode === 'club') {
+            const tripInput = document.getElementById('form-trip-id');
+            const curTripVal = tripInput.value.trim();
+            if (/^twv\d{4}_?$/i.test(curTripVal)) {
+              tripInput.value = `twv${computeFiscalYear(startIso)}${curTripVal.endsWith('_') ? '_' : ''}`;
+              updateTripIdDuplicateNotice();
+            }
           }
         }
         if (lastMs !== null) {
@@ -6331,7 +6620,7 @@ function detectAreaFromCoords(lat, lng) {
         input.classList.toggle('border-slate-300', !warn);
       };
 
-      if (!isLinkableTripId(tripId)) {
+      if (expeditionFormMode === 'personal' || !isLinkableTripId(tripId)) {
         box.classList.add('hidden');
         box.innerHTML = '';
         setInputHighlight(false);
@@ -6397,19 +6686,80 @@ function detectAreaFromCoords(lat, lng) {
       splitSel.querySelectorAll('option[data-custom-split="true"]').forEach(opt => opt.remove());
     }
 
-    function openAddExpeditionModal() {
+    function setExpeditionFormMode(mode, isEdit = false) {
+      expeditionFormMode = (mode === 'personal') ? 'personal' : 'club';
+      const isPersonal = expeditionFormMode === 'personal';
+
+      const headerEl = document.getElementById('exp-modal-header');
+      const switchBox = document.getElementById('exp-mode-switch-box');
+      const editBanner = document.getElementById('exp-edit-personal-banner');
+      const btnClub = document.getElementById('exp-mode-btn-club');
+      const btnPers = document.getElementById('exp-mode-btn-personal');
+      const fileHint = document.getElementById('exp-mode-file-hint');
+
+      if (headerEl) {
+        headerEl.classList.toggle('bg-teal-900', isPersonal);
+        headerEl.classList.toggle('bg-twv-900', !isPersonal);
+      }
+      if (switchBox) switchBox.classList.toggle('hidden', isEdit);
+      if (editBanner) editBanner.classList.toggle('hidden', !isEdit || !isPersonal);
+
+      if (btnClub && btnPers) {
+        btnClub.className = !isPersonal
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-twv-800 text-white shadow-sm flex items-center justify-center gap-1.5 transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white flex items-center justify-center gap-1.5 transition';
+        btnPers.className = isPersonal
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white shadow-sm flex items-center justify-center gap-1.5 transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white flex items-center justify-center gap-1.5 transition';
+      }
+      if (fileHint) {
+        fileHint.textContent = isPersonal
+          ? '保存先: personal_expeditions.geojson'
+          : '保存先: 年度別GeoJSON';
+      }
+
+      if (!isEdit) {
+        document.getElementById('exp-modal-title').textContent = isPersonal
+          ? '新規個人山行の登録'
+          : '新規山行記録の登録';
+      }
+
+      document.getElementById('form-field-trip-id')?.classList.toggle('hidden', isPersonal);
+      document.getElementById('form-field-camp-type')?.classList.toggle('hidden', isPersonal);
+      document.getElementById('form-field-planner')?.classList.toggle('hidden', !isPersonal);
+      document.getElementById('form-field-grade')?.classList.toggle('hidden', !isPersonal);
+
+      const tripInput = document.getElementById('form-trip-id');
+      const campSelect = document.getElementById('form-camp-type');
+      const plannerInput = document.getElementById('form-planner');
+      const gradeInput = document.getElementById('form-grade-or-grad');
+      if (tripInput) tripInput.required = !isPersonal;
+      if (campSelect) campSelect.required = !isPersonal;
+      if (plannerInput) plannerInput.required = isPersonal;
+      if (gradeInput) gradeInput.required = isPersonal;
+
+      if (!isPersonal && tripInput && !tripInput.value.trim()) {
+        const fy = document.getElementById('form-fiscal-year')?.value || computeFiscalYear(getTodayJstIso());
+        tripInput.value = `twv${fy}_`;
+      }
+      updateTripIdDuplicateNotice();
+      lucide.createIcons();
+    }
+
+    function openAddExpeditionModal(initialMode = 'club') {
       editingReturnRecordId = null;
       editingOriginalSplitKm = DEFAULT_JUMP_SPLIT_KM;
       hasManualFormCoords = false;
       syncMasterDrivenSelects();
       resetCustomJumpSplitOptions();
       document.getElementById('form-edit-record-id').value = '';
-      document.getElementById('exp-modal-title').textContent = '新規山行記録の登録';
       document.getElementById('form-delete-exp-btn').classList.add('hidden');
       document.getElementById('expedition-form').reset();
 
       const today = getTodayJstIso();
       document.getElementById('form-trip-id').value = `twv${computeFiscalYear(today)}_`;
+      document.getElementById('form-planner').value = '';
+      document.getElementById('form-grade-or-grad').value = '';
       document.getElementById('form-fiscal-year').value = computeFiscalYear(today);
       document.getElementById('form-start-date').value = today;
       document.getElementById('form-end-date').value = today;
@@ -6417,6 +6767,7 @@ function detectAreaFromCoords(lat, lng) {
       document.getElementById('form-jump-split-km').value = String(DEFAULT_JUMP_SPLIT_KM);
       document.getElementById('form-pin-per-segment').checked = false;
 
+      setExpeditionFormMode(initialMode, false);
       clearGpxState();
       updateTripIdDuplicateNotice();
       document.getElementById('expedition-modal').classList.remove('hidden');
@@ -6427,16 +6778,27 @@ function detectAreaFromCoords(lat, lng) {
       const exp = getExpeditionByRecordId(currentDetailRecordId);
       if (!exp) return;
 
+      const isPers = isPersonalRecord(exp);
       syncMasterDrivenSelects();
       document.getElementById('form-edit-record-id').value = exp.record_id;
-      document.getElementById('exp-modal-title').textContent = `山行記録の編集 ${exp.trip_id ? `[${exp.trip_id}] ` : ''}${exp.title}`;
+      document.getElementById('exp-modal-title').textContent = isPers
+        ? `個人山行の編集 ${exp.title}`
+        : `山行記録の編集 ${exp.trip_id ? `[${exp.trip_id}] ` : ''}${exp.title}`;
       document.getElementById('form-delete-exp-btn').classList.remove('hidden');
 
-      document.getElementById('form-trip-id').value = exp.trip_id;
+      document.getElementById('form-trip-id').value = isPers ? '' : (exp.trip_id || '');
+      document.getElementById('form-planner').value = exp.planner || '';
+      document.getElementById('form-grade-or-grad').value = exp.grade_or_grad || '';
       document.getElementById('form-fiscal-year').value = exp.fiscal_year;
       document.getElementById('form-category').value = exp.category;
-      document.getElementById('form-camp-type').value = exp.camp_type || masterConfig.campTypes[0];
+      const formCampSel = document.getElementById('form-camp-type');
+      if (!isPers && exp.camp_type && masterConfig.campTypes.includes(exp.camp_type)) {
+        formCampSel.value = exp.camp_type;
+      } else if (masterConfig.campTypes.length > 0) {
+        formCampSel.value = masterConfig.campTypes.find(ct => !isCampTypeHidden(ct)) || masterConfig.campTypes[0];
+      }
       document.getElementById('form-title').value = exp.title;
+      setExpeditionFormMode(isPers ? 'personal' : 'club', true);
       document.getElementById('form-start-date').value = exp.start_date;
       document.getElementById('form-end-date').value = exp.end_date;
       document.getElementById('form-area').value = exp.area;
@@ -6486,15 +6848,30 @@ function detectAreaFromCoords(lat, lng) {
     async function handleSaveExpedition(e) {
       e.preventDefault();
       const editRecordId = document.getElementById('form-edit-record-id').value;
-      const tripId = document.getElementById('form-trip-id').value.trim();
-      if (!tripId) {
+      const isPersonal = expeditionFormMode === 'personal';
+      const tripId = isPersonal ? '' : document.getElementById('form-trip-id').value.trim();
+      const planner = isPersonal ? document.getElementById('form-planner').value.trim() : '';
+      const gradeOrGrad = isPersonal ? document.getElementById('form-grade-or-grad').value.trim() : '';
+
+      if (!isPersonal && !tripId) {
         showToast('山行IDを入力してください（未設定の場合は twv2026 等の年度形式）');
         document.getElementById('form-trip-id').focus();
         return;
       }
+      if (isPersonal && !planner) {
+        showToast('企画者を入力してください');
+        document.getElementById('form-planner').focus();
+        return;
+      }
+      if (isPersonal && !gradeOrGrad) {
+        showToast('学年/卒年を入力してください');
+        document.getElementById('form-grade-or-grad').focus();
+        return;
+      }
+
       const fiscalYear = Number(document.getElementById('form-fiscal-year').value);
       const category = document.getElementById('form-category').value;
-      const campType = document.getElementById('form-camp-type').value;
+      const campType = isPersonal ? '' : document.getElementById('form-camp-type').value;
       const title = document.getElementById('form-title').value.trim();
       const startDate = document.getElementById('form-start-date').value;
       const endDate = document.getElementById('form-end-date').value;
@@ -6526,21 +6903,28 @@ function detectAreaFromCoords(lat, lng) {
       const jumpSplitKm = Number(document.getElementById('form-jump-split-km')?.value ?? DEFAULT_JUMP_SPLIT_KM);
       const pinPerSegment = Boolean(document.getElementById('form-pin-per-segment')?.checked);
 
-      // 未読込の既存年度へ保存・移動する場合は、上書き消失を防ぐため先に既存年度データを読み込む
-      const targetYearEntry = getManifestYearEntry(fiscalYear);
-      if (expeditionsManifest && targetYearEntry && targetYearEntry.file && !loadedYears.has(fiscalYear)) {
-        await loadYearsData([fiscalYear]);
-        if (!loadedYears.has(fiscalYear)) {
-          showToast(`${fiscalYear}年度の既存データを読み込めなかったため、上書き防止のため保存を中止しました`);
-          return;
+      // 通常山行で未読込の既存年度へ保存・移動する場合は、上書き消失を防ぐため先に既存年度データを読み込む
+      if (!isPersonal) {
+        const targetYearEntry = getManifestYearEntry(fiscalYear);
+        if (expeditionsManifest && targetYearEntry && targetYearEntry.file && !loadedYears.has(fiscalYear)) {
+          await loadYearsData([fiscalYear]);
+          if (!loadedYears.has(fiscalYear)) {
+            showToast(`${fiscalYear}年度の既存データを読み込めなかったため、上書き防止のため保存を中止しました`);
+            return;
+          }
         }
       }
 
-      const existingIdx = editRecordId ? expeditions.findIndex(x => x.record_id === editRecordId) : -1;
-      const prevExp = existingIdx !== -1 ? expeditions[existingIdx] : null;
+      const existingClubIdx = editRecordId ? expeditions.findIndex(x => x.record_id === editRecordId) : -1;
+      const existingPersIdx = editRecordId ? personalExpeditions.findIndex(x => x.record_id === editRecordId) : -1;
+      const prevExp = existingClubIdx !== -1
+        ? expeditions[existingClubIdx]
+        : (existingPersIdx !== -1 ? personalExpeditions[existingPersIdx] : null);
       const prevYear = prevExp ? Number(prevExp.fiscal_year) : null;
       const prevTripId = prevExp ? prevExp.trip_id : null;
-      const recordId = prevExp ? prevExp.record_id : generateUniqueRecordId(tripId);
+      const recordId = prevExp
+        ? prevExp.record_id
+        : (isPersonal ? `pers_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}` : generateUniqueRecordId(tripId));
 
       let routeSegments = [];
       let distanceKm = parsedGpxState ? parsedGpxState.distanceKm : (prevExp?.distance_km ?? null);
@@ -6581,10 +6965,13 @@ function detectAreaFromCoords(lat, lng) {
 
       const recordObj = {
         record_id: recordId,
+        is_personal: isPersonal,
         trip_id: tripId,
         fiscal_year: fiscalYear,
         category,
         camp_type: campType,
+        planner,
+        grade_or_grad: gradeOrGrad,
         title,
         area,
         start_date: startDate,
@@ -6603,61 +6990,90 @@ function detectAreaFromCoords(lat, lng) {
         route: flatRoute
       };
 
+      const wasEdit = Boolean(prevExp);
       let notesTripIdUpdated = false;
       let notesRetainedOldTripId = false;
-      if (existingIdx !== -1) {
-        expeditions[existingIdx] = recordObj;
-        // 他に同じ旧山行IDを持つ記録がなく、かつ新IDが設定済みIDの場合のみ地点ピンの紐づけIDを追従変更
-        if (isLinkableTripId(prevTripId) && prevTripId !== tripId && !expeditions.some(x => x.trip_id === prevTripId)) {
-          const linkedNotes = fieldNotes.filter(n => noteHasTrip(n, prevTripId));
-          if (linkedNotes.length > 0) {
-            if (isLinkableTripId(tripId)) {
-              linkedNotes.forEach(n => {
-                (n.logs || []).forEach(l => {
-                  if (l.trip_id === prevTripId) {
-                    l.trip_id = tripId;
-                    fieldNotesDirty = true;
-                    notesTripIdUpdated = true;
-                  }
-                });
-              });
-            } else {
-              notesRetainedOldTripId = true;
-            }
+
+      if (isPersonal) {
+        // 旧年度GeoJSONに混在していた個人山行を編集した場合は personalExpeditions へ移行
+        if (existingClubIdx !== -1) {
+          expeditions.splice(existingClubIdx, 1);
+          if (prevYear) {
+            dirtyYears.add(prevYear);
+            manifestDirty = true;
           }
         }
+        if (existingPersIdx !== -1) {
+          personalExpeditions[existingPersIdx] = recordObj;
+        } else {
+          personalExpeditions.unshift(recordObj);
+        }
+        personalExpeditionsDirty = true;
+        personalFileMissing = false;
+        includePersonalExpeditions = true;
+        selectedYears.add(fiscalYear);
+        selectedCategories.add(category);
       } else {
-        expeditions.unshift(recordObj);
+        if (existingClubIdx !== -1) {
+          expeditions[existingClubIdx] = recordObj;
+          // 他に同じ旧山行IDを持つ記録がなく、かつ新IDが設定済みIDの場合のみ地点ピンの紐づけIDを追従変更
+          if (isLinkableTripId(prevTripId) && prevTripId !== tripId && !expeditions.some(x => x.trip_id === prevTripId)) {
+            const linkedNotes = fieldNotes.filter(n => noteHasTrip(n, prevTripId));
+            if (linkedNotes.length > 0) {
+              if (isLinkableTripId(tripId)) {
+                linkedNotes.forEach(n => {
+                  (n.logs || []).forEach(l => {
+                    if (l.trip_id === prevTripId) {
+                      l.trip_id = tripId;
+                      fieldNotesDirty = true;
+                      notesTripIdUpdated = true;
+                    }
+                  });
+                });
+              } else {
+                notesRetainedOldTripId = true;
+              }
+            }
+          }
+        } else {
+          expeditions.unshift(recordObj);
+        }
+        loadedYears.add(fiscalYear);
+        dirtyYears.add(fiscalYear);
+        if (prevYear && prevYear !== fiscalYear) dirtyYears.add(prevYear);
+        manifestDirty = true;
+        selectedYears.add(fiscalYear);
+        selectedCategories.add(category);
+        if (campType) selectedCampTypes.add(campType);
       }
 
       noteTripCandidatesCache = null;
-      loadedYears.add(fiscalYear);
-      dirtyYears.add(fiscalYear);
-      if (prevYear && prevYear !== fiscalYear) dirtyYears.add(prevYear);
-      manifestDirty = true;
-
-      selectedYears.add(fiscalYear);
-      selectedCategories.add(category);
-      selectedCampTypes.add(campType);
-
       closeExpeditionModal(false);
       updateDataSourceBadge();
       rebuildFilterControls();
       applyFilters();
       openDetailDrawer(recordId, true);
-      const savedLabel = tripId ? `[${tripId}]` : `「${title}」`;
-      const sameTripCountAfterSave = isLinkableTripId(tripId) ? getRelatedExpeditions(tripId, { includeSelf: true, respectPublic: false }).length : 0;
-      const relatedNotice = sameTripCountAfterSave > 1 ? `（同IDの記録 計${sameTripCountAfterSave}件と関連付け）` : '';
-      const extraNotices = [
-        relatedNotice,
-        resplitNotice,
-        notesTripIdUpdated ? '※紐づく地点ピンのIDも更新したため field_notes.geojson も出力してください' : '',
-        notesRetainedOldTripId ? `※未設定IDへの変更のため地点ピンは旧ID「${prevTripId}」を保持しました` : ''
-      ].filter(Boolean).join(' ');
-      const baseMsg = existingIdx !== -1
-        ? `山行記録 ${savedLabel} を更新しました（GeoJSON出力から保存してください）`
-        : `新規山行記録 ${savedLabel} を登録しました（GeoJSON出力から保存してください）`;
-      showToast(extraNotices ? `${baseMsg} ${extraNotices}` : baseMsg);
+
+      if (isPersonal) {
+        const baseMsg = wasEdit
+          ? `個人山行「${title}」を更新しました（GeoJSON出力から personal_expeditions.geojson を保存してください）`
+          : `新規個人山行「${title}」を登録しました（GeoJSON出力から personal_expeditions.geojson を保存してください）`;
+        showToast(resplitNotice ? `${baseMsg} ${resplitNotice}` : baseMsg);
+      } else {
+        const savedLabel = tripId ? `[${tripId}]` : `「${title}」`;
+        const sameTripCountAfterSave = isLinkableTripId(tripId) ? getRelatedExpeditions(tripId, { includeSelf: true, respectPublic: false }).length : 0;
+        const relatedNotice = sameTripCountAfterSave > 1 ? `（同IDの記録 計${sameTripCountAfterSave}件と関連付け）` : '';
+        const extraNotices = [
+          relatedNotice,
+          resplitNotice,
+          notesTripIdUpdated ? '※紐づく地点ピンのIDも更新したため field_notes.geojson も出力してください' : '',
+          notesRetainedOldTripId ? `※未設定IDへの変更のため地点ピンは旧ID「${prevTripId}」を保持しました` : ''
+        ].filter(Boolean).join(' ');
+        const baseMsg = wasEdit
+          ? `山行記録 ${savedLabel} を更新しました（GeoJSON出力から保存してください）`
+          : `新規山行記録 ${savedLabel} を登録しました（GeoJSON出力から保存してください）`;
+        showToast(extraNotices ? `${baseMsg} ${extraNotices}` : baseMsg);
+      }
     }
 
     function renderNoteLogsEditor() {
@@ -6812,12 +7228,22 @@ function detectAreaFromCoords(lat, lng) {
       const editRecordId = document.getElementById('form-edit-record-id').value;
       if (!editRecordId) return;
       const target = getExpeditionByRecordId(editRecordId);
+      const inPersonal = personalExpeditions.some(e => e.record_id === editRecordId);
+      const inClub = expeditions.some(e => e.record_id === editRecordId);
       const removedYear = target ? Number(target.fiscal_year) : null;
-      const removedLabel = target ? `${target.trip_id ? `[${target.trip_id}] ` : ''}${target.title}` : editRecordId;
-      expeditions = expeditions.filter(e => e.record_id !== editRecordId);
-      if (removedYear) {
-        dirtyYears.add(removedYear);
-        manifestDirty = true;
+      const removedLabel = target
+        ? (isPersonalRecord(target) ? `[個人山行] ${target.title}` : `${target.trip_id ? `[${target.trip_id}] ` : ''}${target.title}`)
+        : editRecordId;
+      if (inPersonal) {
+        personalExpeditions = personalExpeditions.filter(e => e.record_id !== editRecordId);
+        personalExpeditionsDirty = true;
+      }
+      if (inClub) {
+        expeditions = expeditions.filter(e => e.record_id !== editRecordId);
+        if (removedYear) {
+          dirtyYears.add(removedYear);
+          manifestDirty = true;
+        }
       }
       noteTripCandidatesCache = null;
       currentDetailRecordId = null;
@@ -7267,7 +7693,7 @@ function detectAreaFromCoords(lat, lng) {
               trip_id: exp.trip_id,
               fiscal_year: year,
               category: exp.category,
-              camp_type: exp.camp_type || '個人山行',
+              camp_type: exp.camp_type || '',
               title: exp.title,
               area: exp.area,
               start_date: exp.start_date,
@@ -7288,8 +7714,65 @@ function detectAreaFromCoords(lat, lng) {
       };
     }
 
+    function buildPersonalExpeditionsFeatureCollection() {
+      const items = [...personalExpeditions].sort((a, b) => {
+        const dCmp = (b.start_date || '').localeCompare(a.start_date || '');
+        return dCmp !== 0 ? dCmp : (b.title || '').localeCompare(a.title || '');
+      });
+
+      return {
+        type: 'FeatureCollection',
+        features: items.map(exp => {
+          const segs = getExpeditionSegments(exp);
+          let geometry;
+          if (segs.length > 1) {
+            geometry = {
+              type: 'MultiLineString',
+              coordinates: segs.map(seg => seg.map(pt => [roundCoord(pt[1]), roundCoord(pt[0])]))
+            };
+          } else if (segs.length === 1) {
+            geometry = {
+              type: 'LineString',
+              coordinates: segs[0].map(pt => [roundCoord(pt[1]), roundCoord(pt[0])])
+            };
+          } else {
+            geometry = {
+              type: 'Point',
+              coordinates: [roundCoord(exp.lng), roundCoord(exp.lat)]
+            };
+          }
+          return {
+            type: 'Feature',
+            geometry,
+            properties: {
+              record_id: exp.record_id,
+              is_personal: true,
+              fiscal_year: Number(exp.fiscal_year),
+              category: exp.category,
+              title: exp.title,
+              planner: exp.planner || '',
+              grade_or_grad: exp.grade_or_grad || '',
+              area: exp.area,
+              start_date: exp.start_date,
+              end_date: exp.end_date,
+              distance_km: exp.distance_km,
+              ascent_m: exp.ascent_m,
+              descent_m: exp.descent_m,
+              lat: roundCoord(exp.lat),
+              lng: roundCoord(exp.lng),
+              is_public: exp.is_public,
+              plan_doc_url: exp.plan_doc_url,
+              fb_doc_url: exp.fb_doc_url,
+              jump_split_km: (exp.jump_split_km !== undefined && exp.jump_split_km !== null) ? Number(exp.jump_split_km) : DEFAULT_JUMP_SPLIT_KM,
+              pin_per_segment: exp.pin_per_segment === true
+            }
+          };
+        })
+      };
+    }
+
     function buildExpeditionsManifestObject(nowIso = new Date().toISOString()) {
-      const allYears = getAllKnownYears();
+      const allYears = getClubKnownYears();
       const yearsList = allYears
         .map(year => {
           const prevEntry = getManifestYearEntry(year);
@@ -7375,6 +7858,16 @@ function detectAreaFromCoords(lat, lng) {
         });
       }
 
+      if (personalExpeditionsDirty) {
+        files.push({
+          kind: 'personal_expeditions',
+          filename: 'personal_expeditions.geojson',
+          path: 'data/personal_expeditions.geojson',
+          compact: true,
+          data: buildPersonalExpeditionsFeatureCollection()
+        });
+      }
+
       if (fieldNotesDirty) {
         files.push({
           kind: 'field_notes',
@@ -7393,21 +7886,26 @@ function detectAreaFromCoords(lat, lng) {
       const yearsListEl = document.getElementById('export-years-list');
       const manifestTag = document.getElementById('export-manifest-dirty-tag');
       const notesTag = document.getElementById('export-notes-dirty-tag');
+      const personalTag = document.getElementById('export-personal-dirty-tag');
+      const personalCountTag = document.getElementById('export-personal-count-tag');
 
       if (manifestTag) manifestTag.classList.toggle('hidden', !(manifestDirty || dirtyYears.size > 0 || pendingManifestTimestamps.size > 0));
       if (notesTag) notesTag.classList.toggle('hidden', !fieldNotesDirty);
+      if (personalTag) personalTag.classList.toggle('hidden', !personalExpeditionsDirty);
+      if (personalCountTag) personalCountTag.textContent = `${personalExpeditions.length}件`;
 
-      const warningBannerHtml = fieldNotesLoadError
-        ? `<div class="bg-rose-50 border border-rose-300 rounded-xl p-3 text-xs text-rose-900 flex items-start gap-2">
-            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
-            <span class="leading-relaxed">${escapeHtml(fieldNotesLoadError)}（先に「GeoJSON読込」で既存ファイルを読み込んでください）</span>
-          </div>`
-        : (fieldNotesFileMissing
-            ? `<div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900 flex items-start gap-2">
-                <i data-lucide="info" class="w-4 h-4 text-sky-600 shrink-0 mt-0.5"></i>
-                <span class="leading-relaxed">data/field_notes.geojson が未配置のため、出力すると新規ファイルとして作成されます。</span>
-              </div>`
-            : '');
+      const warnings = [];
+      if (fieldNotesLoadError) {
+        warnings.push(`<div class="bg-rose-50 border border-rose-300 rounded-xl p-3 text-xs text-rose-900 flex items-start gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i><span class="leading-relaxed">${escapeHtml(fieldNotesLoadError)}（先に「GeoJSON読込」で既存ファイルを読み込んでください）</span></div>`);
+      } else if (fieldNotesFileMissing) {
+        warnings.push(`<div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 text-sky-600 shrink-0 mt-0.5"></i><span class="leading-relaxed">data/field_notes.geojson が未配置のため、出力すると新規ファイルとして作成されます。</span></div>`);
+      }
+      if (personalLoadError) {
+        warnings.push(`<div class="bg-rose-50 border border-rose-300 rounded-xl p-3 text-xs text-rose-900 flex items-start gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i><span class="leading-relaxed">${escapeHtml(personalLoadError)}（先に「GeoJSON読込」で既存ファイルを読み込んでください）</span></div>`);
+      } else if (personalFileMissing) {
+        warnings.push(`<div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 text-sky-600 shrink-0 mt-0.5"></i><span class="leading-relaxed">data/personal_expeditions.geojson が未配置のため、出力すると新規ファイルとして作成されます。</span></div>`);
+      }
+      const warningBannerHtml = warnings.join('');
 
       const payload = buildSyncPayload();
       if (payload.files.length > 0) {
@@ -7550,6 +8048,34 @@ function detectAreaFromCoords(lat, lng) {
           applyFilters();
           fitAllFeatures();
           showToast(`山行GeoJSONを読み込みました (${totalImported}件 / ${importedYears.length}年度)`);
+        } else if (targetType === 'personal') {
+          let totalPersonal = 0;
+          for (const f of files) {
+            const json = JSON.parse(await readFileText(f));
+            const imported = parseExpeditionsFromGeoJSON(json, { forcePersonal: true });
+            imported.forEach(item => {
+              const idx = personalExpeditions.findIndex(x => x.record_id === item.record_id);
+              if (idx !== -1) personalExpeditions[idx] = item;
+              else personalExpeditions.push(item);
+              selectedYears.add(Number(item.fiscal_year));
+              selectedCategories.add(item.category);
+              totalPersonal++;
+            });
+          }
+          if (totalPersonal > 0) {
+            personalExpeditionsDirty = true;
+            personalLoadError = null;
+            personalFileMissing = false;
+            includePersonalExpeditions = true;
+          }
+          syncMasterFromLoadedData();
+          syncMasterDrivenSelects();
+          renderMapLegend();
+          updateDataSourceBadge();
+          rebuildFilterControls();
+          applyFilters();
+          fitAllFeatures();
+          showToast(`personal_expeditions.geojson を読み込みました (${totalPersonal}件)`);
         } else {
           let totalNotes = 0;
           for (const f of files) {
@@ -7622,6 +8148,15 @@ function detectAreaFromCoords(lat, lng) {
       showToast('expeditions_manifest.json を保存しました（data/ 直下へ配置）');
     }
 
+    function downloadPersonalExpeditionsGeoJSON() {
+      const fc = buildPersonalExpeditionsFeatureCollection();
+      triggerJsonDownload(fc, 'personal_expeditions.geojson', true);
+      personalExpeditionsDirty = false;
+      updateDirtyExportBadge();
+      renderExportModalContent();
+      showToast(`personal_expeditions.geojson を保存しました（${fc.features.length}件 → data/personal_expeditions.geojson へ配置）`);
+    }
+
     function downloadFieldNotesGeoJSON() {
       const fc = buildFieldNotesFeatureCollection();
       triggerJsonDownload(fc, 'field_notes.geojson', false);
@@ -7644,6 +8179,7 @@ function detectAreaFromCoords(lat, lng) {
           manifestDirty = false;
           pendingManifestTimestamps.clear();
         }
+        if (f.kind === 'personal_expeditions') personalExpeditionsDirty = false;
         if (f.kind === 'field_notes') fieldNotesDirty = false;
         if (i < payload.files.length - 1) {
           await new Promise(r => setTimeout(r, 250));
