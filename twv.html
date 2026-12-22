@@ -914,13 +914,13 @@
       <form id="expedition-form" onsubmit="handleSaveExpedition(event)" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
         <input type="hidden" id="form-edit-record-id" value="">
 
-        <!-- 新規登録時：通常山行 / 個人山行 切替ボタン -->
+        <!-- 新規登録時：部内山行 / 個人山行 切替ボタン -->
         <div id="exp-mode-switch-box" class="flex items-center justify-between gap-2 flex-wrap bg-slate-100 p-1.5 rounded-xl border border-slate-200">
           <div class="grid grid-cols-2 gap-1 flex-1 min-w-[220px]" role="group" aria-label="登録種別切替">
             <button type="button" id="exp-mode-btn-club" onclick="setExpeditionFormMode('club')"
               class="px-3 py-1.5 rounded-lg text-xs font-bold bg-twv-800 text-white shadow-sm flex items-center justify-center gap-1.5 transition">
               <i data-lucide="flag" class="w-3.5 h-3.5"></i>
-              <span>通常山行を登録</span>
+              <span>部内山行を登録</span>
             </button>
             <button type="button" id="exp-mode-btn-personal" onclick="setExpeditionFormMode('personal')"
               class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white flex items-center justify-center gap-1.5 transition">
@@ -1028,7 +1028,7 @@
           </div>
         </div>
 
-        <!-- TWV計画書・報告書メタデータ（通常山行／個人山行で項目切替） -->
+        <!-- TWV計画書・報告書メタデータ（部内山行／個人山行で項目切替） -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div id="form-field-trip-id">
             <label for="form-trip-id" class="block text-xs font-bold text-slate-700 mb-1">山行ID <span class="text-red-500">*</span></label>
@@ -1036,11 +1036,11 @@
           </div>
           <div id="form-field-planner" class="hidden">
             <label for="form-planner" class="block text-xs font-bold text-slate-700 mb-1">企画者 <span class="text-red-500">*</span></label>
-            <input type="text" id="form-planner" placeholder="例: 山田 太郎" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs transition">
+            <input type="text" id="form-planner" placeholder="例: 山田" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs transition">
           </div>
           <div id="form-field-grade" class="hidden">
             <label for="form-grade-or-grad" class="block text-xs font-bold text-slate-700 mb-1">学年/卒年 <span class="text-red-500">*</span></label>
-            <input type="text" id="form-grade-or-grad" placeholder="例: 3年 / M1 / 2024年卒" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs transition">
+            <input type="text" id="form-grade-or-grad" placeholder="例: 3年 / 2024年" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs transition">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">年度<span class="text-red-500">*</span></label>
@@ -1334,7 +1334,7 @@
         <p class="leading-relaxed">手元に保存してある年度別ファイル（<code class="font-mono bg-slate-100 px-1 rounded">2026.geojson</code> 等・複数選択可）、個人山行（<code class="font-mono bg-slate-100 px-1 rounded">personal_expeditions.geojson</code>）、または <code class="font-mono bg-slate-100 px-1 rounded">field_notes.geojson</code> を読み込み、現在の画面データに統合します。</p>
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">通常山行データ (YYYY.geojson / expeditions.geojson・複数選択可)</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">部内山行データ (YYYY.geojson / expeditions.geojson・複数選択可)</label>
             <input type="file" accept=".geojson,.json" multiple onchange="handleImportGeoJSON(event, 'expeditions')" class="w-full text-xs border border-slate-300 rounded-lg p-2 bg-slate-50">
           </div>
           <div>
@@ -4826,7 +4826,7 @@
       const hasRoute = segs.length > 0;
       const dateRangeText = formatTripDateRange(exp.start_date, exp.end_date);
       const isPers = isPersonalRecord(exp);
-      const campTypeLabel = isPers ? '個人山行' : (exp.camp_type || '通常山行');
+      const campTypeLabel = isPers ? '個人山行' : (exp.camp_type || '部内山行');
       const plannerMeta = isPers ? formatPersonalPlannerMeta(exp) : '';
       const safeRecId = escapeJsAttr(exp.record_id);
       const activeExp = getExpeditionByRecordId(currentDetailRecordId);
@@ -5615,7 +5615,7 @@
               : (exp.trip_id ? `<span style="font-family:monospace;font-weight:700;color:#334155;">[${escapeHtml(exp.trip_id)}]</span> ` : '');
             const typePart = isPers
               ? (plannerMeta ? `👤${escapeHtml(plannerMeta)}` : '個人山行')
-              : escapeHtml(exp.camp_type || '通常山行');
+              : escapeHtml(exp.camp_type || '部内山行');
             marker.bindTooltip(
               `<div style="font-size:11px;line-height:1.4;">
                 ${markerIdSpan}<strong>${escapeHtml(exp.title)}</strong>${segBadgeHtml}<br>
@@ -6903,7 +6903,7 @@ function detectAreaFromCoords(lat, lng) {
       const jumpSplitKm = Number(document.getElementById('form-jump-split-km')?.value ?? DEFAULT_JUMP_SPLIT_KM);
       const pinPerSegment = Boolean(document.getElementById('form-pin-per-segment')?.checked);
 
-      // 通常山行で未読込の既存年度へ保存・移動する場合は、上書き消失を防ぐため先に既存年度データを読み込む
+      // 部内山行で未読込の既存年度へ保存・移動する場合は、上書き消失を防ぐため先に既存年度データを読み込む
       if (!isPersonal) {
         const targetYearEntry = getManifestYearEntry(fiscalYear);
         if (expeditionsManifest && targetYearEntry && targetYearEntry.file && !loadedYears.has(fiscalYear)) {
